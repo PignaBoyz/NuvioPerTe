@@ -1,0 +1,61 @@
+name: Mio release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Configurazione e firma
+        env:
+          KEYSTORE: ${{ secrets.MIO_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.MIO_KEYSTORE_PASSWORD }}
+          TMDB: ${{ secrets.MIO_TMDB_API_KEY }}
+        run: |
+          test -n "$KEYSTORE" && test -n "$PASSWORD" || { echo "Mancano i secret della firma" >&2; exit 1; }
+          printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/mio.p12"
+          # Nessun server Nuvio: indirizzo fittizio, il fork lavora senza account.
+          {
+            echo "NUVIO_SUPABASE_URL=https://offline.invalid"
+            echo "NUVIO_SUPABASE_ANON_KEY=offline"
+            echo "TMDB_API_KEY=$TMDB"
+          } > local.properties
+          touch local.dev.properties
+          {
+            echo "NUVIO_RELEASE_STORE_FILE=$RUNNER_TEMP/mio.p12"
+            echo "NUVIO_RELEASE_KEY_ALIAS=mio"
+            echo "NUVIO_RELEASE_KEY_PASSWORD=$PASSWORD"
+            echo "NUVIO_RELEASE_STORE_PASSWORD=$PASSWORD"
+          } >> "$GITHUB_ENV"
+          # versione: <base upstream>.<numero build>, sempre crescente
+          echo "MIO_VERSION_NAME=1.2.0-beta.9.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "MIO_VERSION_CODE=$((108800 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - name: Librerie native Usenet
+        run: |
+          python3 native/usenet/scripts/fetch_prebuilts.py
+          python3 native/usenet/scripts/check_prebuilts.py
+
+      - run: ./gradlew :app:assembleFullRelease --stacktrace
+
+      - name: Pubblica la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$MIO_VERSION_NAME" app/build/outputs/apk/full/release/*armeabi-v7a*.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Mio $MIO_VERSION_NAME" --notes "Build personale" --prerelease
