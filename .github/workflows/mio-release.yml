@@ -58,4 +58,4 @@ jobs:
         run: |
           gh release create "$MIO_VERSION_NAME" app/build/outputs/apk/full/release/*armeabi-v7a*.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Mio $MIO_VERSION_NAME" --notes "Build personale" --prerelease
+            --title "Nuvio Per Te $MIO_VERSION_NAME" --notes "Build personale" --prerelease
