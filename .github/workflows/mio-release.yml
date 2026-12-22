@@ -29,8 +29,8 @@ jobs:
           test -n "$KEYSTORE" && test -n "$PASSWORD" || { echo "Mancano i secret della firma" >&2; exit 1; }
           printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/mio.p12"
           # controllo subito la chiave: meglio fallire qui che dopo 20 minuti
-          keytool -list -keystore "$RUNNER_TEMP/mio.p12" -storetype PKCS12 -storepass "$PASSWORD" -alias mio >/dev/null \
-            || { echo "Chiave non leggibile: ricontrolla i due secret (byte: $(wc -c < "$RUNNER_TEMP/mio.p12"))" >&2; exit 1; }
+          keytool -list -keystore "$RUNNER_TEMP/mio.p12" -storetype PKCS12 -storepass "$PASSWORD" -alias mio \
+            || { echo "Chiave non leggibile: ricontrolla i due secret (impronta file: $(sha256sum < "$RUNNER_TEMP/mio.p12" | cut -c1-12))" >&2; exit 1; }
           # Nessun server Nuvio: indirizzo fittizio, il fork lavora senza account.
           {
             echo "NUVIO_SUPABASE_URL=https://offline.invalid"
