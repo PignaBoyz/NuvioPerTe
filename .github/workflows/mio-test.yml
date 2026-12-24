@@ -21,4 +21,4 @@ jobs:
           printf 'NUVIO_SUPABASE_URL=https://offline.invalid\nNUVIO_SUPABASE_ANON_KEY=offline\n' > local.properties
           touch local.dev.properties
           python3 native/usenet/scripts/fetch_prebuilts.py
-      - run: ./gradlew :app:testFullDebugUnitTest --tests '*CatalogFilterTest' --tests '*TitlePickerTest'
+      - run: ./gradlew :app:testFullDebugUnitTest --tests '*CatalogFilterTest' --tests '*TitlePickerTest' --tests '*CollectionsDataStore*' --tests '*ProfileDeleteRemoteSteps*'

@@ -199,6 +199,9 @@ class ProfileSelectionViewModel @Inject constructor(
                 val profile = profileManager.createProfile(
                     name = name,
                     avatarColorHex = avatarColorHex,
+                    // Copying the primary profile also shares its addons, catalogs, collections and plugins.
+                    usesPrimaryAddons = copyFromProfileId == 1,
+                    usesPrimaryPlugins = copyFromProfileId == 1,
                     avatarId = avatarId
                 )
                 if (profile != null) {
