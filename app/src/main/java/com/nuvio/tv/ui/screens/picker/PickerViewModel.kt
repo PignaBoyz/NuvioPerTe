@@ -8,6 +8,7 @@ import com.nuvio.tv.core.picker.PickerAnswers
 import com.nuvio.tv.core.picker.PickerSuggestion
 import com.nuvio.tv.core.picker.TasteSignal
 import com.nuvio.tv.core.picker.TitlePicker
+import com.nuvio.tv.core.picker.canonicalGenre
 import com.nuvio.tv.core.poster.CustomPosterScreen
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.data.local.CollectionsDataStore
@@ -184,7 +185,7 @@ class PickerViewModel @Inject constructor(
         if (answers.genres.isEmpty()) return ofType
         val byGenre = ofType.filter { it.genre == null }.flatMap { source ->
             val options = source.catalog.extra.firstOrNull { it.name.equals("genre", ignoreCase = true) }?.options.orEmpty()
-            options.filter { option -> answers.genres.any { it.equals(option, ignoreCase = true) } }.map { source.copy(genre = it) }
+            options.filter { option -> answers.genres.any { it.equals(canonicalGenre(option), ignoreCase = true) } }.map { source.copy(genre = it) }
         }
         return byGenre.shuffled() + ofType
     }
@@ -212,6 +213,7 @@ class PickerViewModel @Inject constructor(
             posterScreen = CustomPosterScreen.COLLECTIONS
         ).first { it !is NetworkResult.Loading }
         (result as? NetworkResult.Success)?.data?.items.orEmpty()
+            .map { it.copy(genres = it.genres.map(::canonicalGenre).distinct()) }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {

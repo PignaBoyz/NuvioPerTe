@@ -34,7 +34,7 @@ object TitlePicker {
         val totals = HashMap<String, Float>()
         signals.forEach { signal ->
             signal.genres.forEach { genre ->
-                val key = genre.lowercase()
+                val key = canonicalGenre(genre).lowercase()
                 totals[key] = (totals[key] ?: 0f) + signal.weight / signal.genres.size
             }
         }
@@ -111,6 +111,29 @@ object TitlePicker {
         return setOf(active) + members(me) + profiles.filter { active in members(it) }.map { it.id }
     }
 }
+
+private val GENRE_ALIASES = mapOf(
+    "Azione" to listOf("action", "action & adventure", "azione & avventura"),
+    "Avventura" to listOf("adventure"),
+    "Animazione" to listOf("animation"),
+    "Bambini" to listOf("children", "kids"),
+    "Biografia" to listOf("biography"),
+    "Commedia" to listOf("comedy"),
+    "Documentario" to listOf("documentary"),
+    "Dramma" to listOf("drama"),
+    "Famiglia" to listOf("family"),
+    "Fantascienza" to listOf("sci-fi", "science fiction", "sci-fi & fantasy"),
+    "Guerra" to listOf("war", "war & politics"),
+    "Mistero" to listOf("mystery"),
+    "Musica" to listOf("music", "musical"),
+    "Romantico" to listOf("romance"),
+    "Storia" to listOf("history"),
+    "Soprannaturale" to listOf("supernatural"),
+    "Thriller" to listOf("suspense")
+).flatMap { (name, aliases) -> aliases.map { it to name } }.toMap()
+
+/** Catalogs mix English and Italian names of the same genre: use one of them everywhere. */
+fun canonicalGenre(genre: String): String = genre.trim().let { GENRE_ALIASES[it.lowercase()] ?: it }
 
 private val HOURS = Regex("""(\d+)\s*h""", RegexOption.IGNORE_CASE)
 private val MINUTES = Regex("""(\d+)\s*(?:m|$)""", RegexOption.IGNORE_CASE)

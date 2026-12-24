@@ -48,6 +48,15 @@ class TitlePickerTest {
     }
 
     @Test
+    fun `english and italian names are the same genre`() {
+        assertEquals("Azione", canonicalGenre("Action"))
+        assertEquals("Azione", canonicalGenre("Azione"))
+        assertEquals("Horror", canonicalGenre("Horror"))
+        val taste = TitlePicker.tasteWeights(listOf(TasteSignal(listOf("Comedy"), 1f), TasteSignal(listOf("Commedia"), 1f)))
+        assertEquals(mapOf("commedia" to 1f), taste)
+    }
+
+    @Test
     fun `picks three different titles`() {
         val picked = TitlePicker.pick((1..20).map { title("tt$it") }, PickerAnswers(), emptyMap(), { null }, Random(1))
         assertEquals(3, picked.map { it.item.id }.toSet().size)
