@@ -221,7 +221,7 @@ class PickerViewModel @Inject constructor(
     private suspend fun seenIds(profileIds: Set<Int>): Set<String?> = buildSet {
         profileIds.forEach { id ->
             watchedItems.getAllItems(id).forEach { add(it.contentId) }
-            watchProgress.getAllRawEntries(id).values.forEach { add(it.contentId) }
+            watchProgress.getAllRawEntries(id).values.filter { it.isCompleted() }.forEach { add(it.contentId) }
             taste.getMarks(id).forEach { add(it.id); it.imdbId?.let { imdbId -> add(imdbId) } }
         }
     }
@@ -238,7 +238,7 @@ class PickerViewModel @Inject constructor(
     private suspend fun watchedGenres(profileId: Int): Map<String, List<String>> {
         val known = taste.getWatchedGenres(profileId)
         val history = watchedItems.getAllItems(profileId).map { Triple(it.contentId, it.contentType, it.watchedAt) } +
-            watchProgress.getAllRawEntries(profileId).values.map { Triple(it.contentId, it.contentType, it.lastWatched) }
+            watchProgress.getAllRawEntries(profileId).values.filter { it.isCompleted() }.map { Triple(it.contentId, it.contentType, it.lastWatched) }
         val missing = history.sortedByDescending { it.third }.distinctBy { it.first }.filter { it.first !in known }.take(GENRE_LOOKUPS)
         val found = HashMap<String, List<String>>()
         withTimeoutOrNull(GENRE_LOOKUP_TIMEOUT_MS) {
