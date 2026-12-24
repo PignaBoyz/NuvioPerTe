@@ -45,8 +45,8 @@ jobs:
             echo "NUVIO_RELEASE_STORE_PASSWORD=$PASSWORD"
           } >> "$GITHUB_ENV"
           # versione: <base upstream>.<numero build>, sempre crescente
-          echo "MIO_VERSION_NAME=1.2.0-beta.9.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-          echo "MIO_VERSION_CODE=$((108800 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "MIO_VERSION_NAME=1.2.0-beta.10.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "MIO_VERSION_CODE=$((108900 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - name: Librerie native Usenet
         run: |
