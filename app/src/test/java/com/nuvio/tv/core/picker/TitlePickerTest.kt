@@ -152,6 +152,15 @@ class TitlePickerTest {
     }
 
     @Test
+    fun `a picked title brings the closest ones first`() {
+        fun known(id: String, vararg genres: String) = title(id).copy(genres = genres.toList(), poster = "p")
+        val picked = known("p", "Horror", "Thriller")
+        val byFame = listOf(known("comedy", "Commedia"), known("half", "Horror"), known("same", "Thriller", "Horror"), known("half2", "Thriller"))
+        assertEquals(listOf("same", "half", "half2"), ForYouRows.similarTo(picked, byFame, 6).map { it.id })
+        assertEquals(listOf("same"), ForYouRows.similarTo(picked, byFame, 1).map { it.id })
+    }
+
+    @Test
     fun `answers of the ai are read and matched to catalog titles`() {
         val text = """[{\"title\":\"La città incantata\",\"originalTitle\":\"Spirited Away\",\"year\":2001,\"type\":\"movie\",\"reason\":\"Perché sì\"},{\"broken\":1}]"""
         val body = """{"candidates":[{"content":{"parts":[{"text":"hmm","thought":true},{"text":"$text"}]}}]}"""

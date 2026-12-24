@@ -38,15 +38,15 @@
     <string name="foryou_because_watched">Because you watched %1$s</string>
     <string name="foryou_genre">More %1$s</string>
     <string name="foryou_note">Based on what you watch and vote in this profile. Titles you have already seen are left out.</string>
-    <string name="foryou_no_taste">I do not know your taste yet: these are well rated titles. Mark what you have seen, or vote 👍 and 👎, then press Refresh.</string>
+    <string name="foryou_no_taste">I do not know your tastes yet: for now, here are well rated titles. Press “Choose your interests” to get suggestions made for you.</string>
     <string name="foryou_loading">Looking for something you may like…</string>
     <string name="foryou_empty">No title to suggest. Loosen the filters or press Refresh.</string>
     <string name="foryou_refresh">Refresh</string>
-    <string name="foryou_vote">Tell me your tastes</string>
-    <string name="foryou_intro_title">What did you like?</string>
-    <string name="foryou_intro_hint">OK once: 👍. Twice: 👎. Three times: no vote. Leave out what you have not seen.</string>
+    <string name="foryou_vote">Choose your interests</string>
+    <string name="foryou_intro_title">Which of these did you like?</string>
+    <string name="foryou_intro_hint">Press OK on titles you have seen and liked: similar ones appear below. Press again to undo.</string>
     <string name="foryou_intro_skip">Skip</string>
-    <string name="foryou_intro_done">Done (%1$d voted)</string>
+    <string name="foryou_intro_done">Done (chosen: %1$d)</string>
     <string name="foryou_intro_more">Show others</string>
     <string name="foryou_ai">AI</string>
     <string name="foryou_ai_row">Picked by the AI</string>
@@ -63,4 +63,7 @@
     <string name="foryou_ai_refused">Google does not accept this key. If you have just created it, try again in a minute.</string>
     <string name="foryou_ai_unreachable">I cannot reach Google. Check the connection.</string>
     <string name="foryou_ai_remove">Remove the key</string>
+    <string name="foryou_intro_missing">Still to choose: %1$d</string>
+    <string name="foryou_intro_enough">That is enough. The more you choose, the better the suggestions.</string>
+    <string name="foryou_intro_picked">Seen · 👍</string>
 </resources>

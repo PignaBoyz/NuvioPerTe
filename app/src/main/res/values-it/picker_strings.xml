@@ -38,15 +38,15 @@
     <string name="foryou_because_watched">Perché hai guardato %1$s</string>
     <string name="foryou_genre">Altro del genere %1$s</string>
     <string name="foryou_note">In base a quello che guardi e voti in questo profilo. I titoli già visti non compaiono.</string>
-    <string name="foryou_no_taste">Non conosco ancora i tuoi gusti: per ora ecco titoli con un buon voto. Segna quello che hai visto, o vota 👍 e 👎, poi premi Aggiorna.</string>
+    <string name="foryou_no_taste">Non conosco ancora i tuoi gusti: per ora ecco titoli con un buon voto. Premi “Scegli i tuoi interessi” per avere consigli su misura.</string>
     <string name="foryou_loading">Cerco qualcosa che ti possa piacere…</string>
     <string name="foryou_empty">Nessun titolo da consigliare. Allarga i filtri o premi Aggiorna.</string>
     <string name="foryou_refresh">Aggiorna</string>
-    <string name="foryou_vote">Dimmi i tuoi gusti</string>
-    <string name="foryou_intro_title">Cosa ti è piaciuto?</string>
-    <string name="foryou_intro_hint">OK una volta: 👍. Due volte: 👎. Tre volte: togli. Lascia stare quello che non hai visto.</string>
+    <string name="foryou_vote">Scegli i tuoi interessi</string>
+    <string name="foryou_intro_title">Quali ti sono piaciuti?</string>
+    <string name="foryou_intro_hint">Premi OK sui titoli che hai visto e ti sono piaciuti: sotto ne compaiono di simili. Premi ancora per togliere.</string>
     <string name="foryou_intro_skip">Salta</string>
-    <string name="foryou_intro_done">Fatto (%1$d votati)</string>
+    <string name="foryou_intro_done">Fatto (scelti: %1$d)</string>
     <string name="foryou_intro_more">Mostra altri</string>
     <string name="foryou_ai">AI</string>
     <string name="foryou_ai_row">Consigliati dall\'AI</string>
@@ -63,4 +63,7 @@
     <string name="foryou_ai_refused">Google non accetta questa chiave. Se l\'hai appena creata, riprova tra un minuto.</string>
     <string name="foryou_ai_unreachable">Non riesco a contattare Google. Controlla la connessione.</string>
     <string name="foryou_ai_remove">Togli la chiave</string>
+    <string name="foryou_intro_missing">Ne mancano ancora: %1$d</string>
+    <string name="foryou_intro_enough">Bastano. Più ne scegli, più i consigli sono precisi.</string>
+    <string name="foryou_intro_picked">Visto · 👍</string>
 </resources>

@@ -29,7 +29,7 @@ class TastePreferences @Inject constructor(
     private val gson = Gson()
     private val marksKey = stringPreferencesKey("marks")
     private val genresKey = stringPreferencesKey("watched_genres")
-    private val introKey = booleanPreferencesKey("intro_done")
+    private val introKey = booleanPreferencesKey("intro_skipped")
 
     private val _question = MutableStateFlow<MetaPreview?>(null)
     /** Title just marked as watched, waiting for an opinion. Shown once for the whole app. */
@@ -78,10 +78,10 @@ class TastePreferences @Inject constructor(
         }
     }
 
-    /** Whether the active profile already went through the first questions of "Per te". */
-    suspend fun isIntroDone(): Boolean = store(profileManager.activeProfileId.value).data.first()[introKey] ?: false
+    /** Whether the active profile preferred not to choose titles on the first visit to "Per te". */
+    suspend fun isIntroSkipped(): Boolean = store(profileManager.activeProfileId.value).data.first()[introKey] ?: false
 
-    suspend fun setIntroDone() {
+    suspend fun setIntroSkipped() {
         store(profileManager.activeProfileId.value).edit { it[introKey] = true }
     }
 

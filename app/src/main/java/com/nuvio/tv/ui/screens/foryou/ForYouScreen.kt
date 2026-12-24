@@ -48,7 +48,7 @@ fun ForYouScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val intro = state.intro
     if (intro != null) {
-        ForYouIntro(intro, onVote = viewModel::vote, onMore = viewModel::nextIntroPage, onDone = viewModel::closeIntro)
+        ForYouIntro(intro, onPick = viewModel::pick, onMore = viewModel::showMoreTitles, onDone = viewModel::closeIntro)
     } else {
         ForYouSuggestions(state, viewModel, onNavigateToDetail)
     }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -28,24 +27,19 @@ import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.theme.NuvioTheme
 
-/** First visit to "Per te": well known titles to vote, so that suggestions start from something. */
+/** The viewer picks titles they liked, so that suggestions start from something. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun ForYouIntro(
     intro: IntroState,
-    onVote: (MetaPreview) -> Unit,
+    onPick: (MetaPreview) -> Unit,
     onMore: () -> Unit,
     onDone: () -> Unit
 ) {
-    val firstCard = remember(intro.page) { FocusRequester() }
-    val grid = rememberLazyGridState()
-    LaunchedEffect(intro.page) {
-        grid.scrollToItem(0)
-        firstCard.requestFocusAfterFrames()
-    }
+    val firstCard = remember { FocusRequester() }
+    LaunchedEffect(Unit) { firstCard.requestFocusAfterFrames() }
     LazyVerticalGrid(
-        columns = GridCells.Fixed(COLUMNS),
-        state = grid,
+        columns = GridCells.Fixed(IntroState.COLUMNS),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 32.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -63,23 +57,26 @@ internal fun ForYouIntro(
                     style = MaterialTheme.typography.bodyLarge,
                     color = NuvioTheme.colors.TextSecondary
                 )
-                IntroButtons(intro, onMore, onDone)
+                Text(
+                    if (intro.missing > 0) stringResource(R.string.foryou_intro_missing, intro.missing)
+                    else stringResource(R.string.foryou_intro_enough),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = NuvioTheme.colors.TextPrimary
+                )
+                IntroButtons(intro, onDone)
             }
         }
         itemsIndexed(intro.shown, key = { _, item -> "${item.apiType}:${item.id}" }) { index, item ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 GridContentCard(
                     item = item,
-                    onClick = { onVote(item) },
+                    onClick = { onPick(item) },
                     posterCardStyle = PosterCardStyle(width = 126.dp, height = 189.dp),
+                    isWatched = item.id in intro.picked,
                     focusRequester = if (index == 0) firstCard else null
                 )
                 Text(
-                    when (intro.votes[item.id]) {
-                        true -> stringResource(R.string.picker_liked)
-                        false -> stringResource(R.string.picker_disliked)
-                        null -> ""
-                    },
+                    if (item.id in intro.picked) stringResource(R.string.foryou_intro_picked) else "",
                     style = MaterialTheme.typography.labelMedium,
                     color = NuvioTheme.colors.TextPrimary,
                     maxLines = 1
@@ -87,22 +84,20 @@ internal fun ForYouIntro(
             }
         }
         // Again at the bottom, where the viewer ends up.
-        item(key = "footer", span = { GridItemSpan(maxLineSpan) }) { IntroButtons(intro, onMore, onDone) }
+        item(key = "footer", span = { GridItemSpan(maxLineSpan) }) { IntroButtons(intro, onDone, onMore) }
     }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun IntroButtons(intro: IntroState, onMore: () -> Unit, onDone: () -> Unit) {
+private fun IntroButtons(intro: IntroState, onDone: () -> Unit, onMore: (() -> Unit)? = null) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Button(onClick = onDone) {
             Text(
-                if (intro.votes.isEmpty()) stringResource(R.string.foryou_intro_skip)
-                else stringResource(R.string.foryou_intro_done, intro.votes.size)
+                if (intro.missing > 0) stringResource(R.string.foryou_intro_skip)
+                else stringResource(R.string.foryou_intro_done, intro.picked.size)
             )
         }
-        if (intro.hasMore) Button(onClick = onMore) { Text(stringResource(R.string.foryou_intro_more)) }
+        if (onMore != null && intro.hasMore) Button(onClick = onMore) { Text(stringResource(R.string.foryou_intro_more)) }
     }
 }
-
-private const val COLUMNS = 6

@@ -483,19 +483,7 @@ class PosterOptionsController @Inject constructor(
         var succeeded = false
         scope.launch {
             try {
-                if (!watchedSeriesStateHolder.isCurrent(toggle)) return@launch
-                val canonical = canonicalize(item)
-                if (!watchedSeriesStateHolder.includeCanonicalId(toggle, canonical.id)) return@launch
-                val episodes = fetchSeriesEpisodes(canonical).filter {
-                    it.season != null && it.episode != null && it.season != 0
-                }
-                if (!watchedSeriesStateHolder.isCurrent(toggle)) return@launch
-                if (toggle.watched) {
-                    markSeriesWatched(canonical, episodes)
-                } else {
-                    unmarkSeriesWatched(canonical, episodes)
-                }
-                succeeded = true
+                succeeded = applySeriesToggle(item, toggle)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -504,6 +492,48 @@ class PosterOptionsController @Inject constructor(
         }.invokeOnCompletion {
             // Also clear the preview if the screen is cancelled before launch runs.
             watchedSeriesStateHolder.finishSeriesToggle(toggle, succeeded)
+        }
+    }
+
+    private suspend fun applySeriesToggle(item: MetaPreview, toggle: WatchedSeriesStateHolder.SeriesToggle): Boolean {
+        if (!watchedSeriesStateHolder.isCurrent(toggle)) return false
+        val canonical = canonicalize(item)
+        if (!watchedSeriesStateHolder.includeCanonicalId(toggle, canonical.id)) return false
+        val episodes = fetchSeriesEpisodes(canonical).filter {
+            it.season != null && it.episode != null && it.season != 0
+        }
+        if (!watchedSeriesStateHolder.isCurrent(toggle)) return false
+        if (toggle.watched) {
+            markSeriesWatched(canonical, episodes)
+        } else {
+            unmarkSeriesWatched(canonical, episodes)
+        }
+        return true
+    }
+
+    /** Same as the menu entry, for a title chosen elsewhere; returns once it is saved. */
+    suspend fun setWatched(item: MetaPreview, watched: Boolean) {
+        try {
+            if (isSeriesLikeType(item.apiType)) {
+                val toggle = watchedSeriesStateHolder.beginSeriesToggle(item.id, watched = watched) ?: return
+                var succeeded = false
+                try {
+                    succeeded = applySeriesToggle(item, toggle)
+                } finally {
+                    watchedSeriesStateHolder.finishSeriesToggle(toggle, succeeded)
+                }
+            } else {
+                val canonical = canonicalize(item)
+                if (watched) {
+                    watchProgressRepository.markAsCompleted(buildCompletedMovieProgress(canonical))
+                } else {
+                    watchProgressRepository.removeFromHistory(canonical.id, videoId = canonical.imdbId)
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Failed to set watched for ${item.id}: ${error.message}")
         }
     }
 

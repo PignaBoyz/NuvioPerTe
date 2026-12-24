@@ -38,17 +38,23 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 enum class AiStatus { OFF, LOADING, READY, NEEDS_VOTES, INVALID_KEY, LIMIT_REACHED, FAILED }
 
-/** First questions: titles to vote, one page at a time. */
-data class IntroState(val titles: List<MetaPreview>, val page: Int = 0, val votes: Map<String, Boolean> = emptyMap()) {
-    val shown: List<MetaPreview> get() = titles.drop(page * PAGE).take(PAGE)
-    val hasMore: Boolean get() = titles.size > (page + 1) * PAGE
+/** Choice of the titles the viewer liked: every pick brings similar ones, until [needed] are picked. */
+data class IntroState(
+    val shown: List<MetaPreview>,
+    val picked: Set<String> = emptySet(),
+    val needed: Int = 1,
+    val hasMore: Boolean = false
+) {
+    val missing: Int get() = (needed - picked.size).coerceAtLeast(0)
 
-    private companion object {
-        const val PAGE = 24
+    companion object {
+        const val COLUMNS = 6
     }
 }
 
@@ -86,6 +92,11 @@ class ForYouViewModel @Inject constructor(
     private val intro = MutableStateFlow<IntroState?>(null)
     private var refreshJob: Job? = null
     private var aiJob: Job? = null
+    /** Titles for the questions not shown yet: in the order to ask them, and all of them by fame. */
+    private var toAsk: List<MetaPreview> = emptyList()
+    private var knownTitles: List<MetaPreview> = emptyList()
+    private var savingVote: Job? = null
+    private val savingWatched = Mutex()
 
     /** Where the focus was, to go back there from the details of a title; null is the first row. */
     var focusedRow: String? = null
@@ -132,24 +143,26 @@ class ForYouViewModel @Inject constructor(
 
     private fun start(askAi: Boolean) = launchLoading {
         catalog.clear()
-        if (taste.isIntroDone()) {
+        val missing = MIN_EVIDENCE - catalog.evidence().size
+        if (missing <= 0 || taste.isIntroSkipped()) {
             loadRows(general = true)
             suggestWithAi(askAi)
         } else {
-            showIntro()
+            showIntro(needed = missing)
         }
     }
 
-    /** Votes again, whenever the viewer wants. */
-    fun openIntro() = launchLoading { showIntro() }
+    /** Chooses more titles, whenever the viewer wants. */
+    fun openIntro() = launchLoading { showIntro(needed = 1) }
 
     fun closeIntro() {
-        val voted = intro.value?.votes.orEmpty().isNotEmpty()
+        val state = intro.value ?: return
         launchLoading {
-            taste.setIntroDone()
+            savingVote?.join()
+            if (state.missing > 0) taste.setIntroSkipped()
             // The catalogs just loaded are still good: only the favourite genres are missing.
             loadRows(general = false)
-            suggestWithAi(askNow = voted)
+            suggestWithAi(askNow = state.picked.isNotEmpty())
         }
     }
 
@@ -164,31 +177,64 @@ class ForYouViewModel @Inject constructor(
         refreshJob = viewModelScope.launch { block() }
     }
 
-    private suspend fun showIntro() {
+    private suspend fun showIntro(needed: Int) {
         loadCatalogs(generalSources())
         val votes = imdbVotes.load()
-        val titles = ForYouRows.introTitles(unseenTitles()) { votes?.get(it.imdbId ?: it.id) }
-        if (titles.isEmpty()) {
-            // Nothing to vote on, for example without internet: ask again next time.
+        val unseen = unseenTitles()
+        toAsk = ForYouRows.introTitles(unseen) { votes?.get(it.imdbId ?: it.id) }
+        knownTitles = ForYouRows.byFame(unseen) { votes?.get(it.imdbId ?: it.id) }
+        if (toAsk.isEmpty()) {
+            // Nothing to choose from, for example without internet: ask again next time.
             loadRows(general = false)
             suggestWithAi(askNow = false)
         } else {
-            intro.value = IntroState(titles)
+            intro.value = IntroState(shown = toAsk.take(INTRO_PAGE), needed = needed, hasMore = toAsk.size > INTRO_PAGE)
         }
     }
 
-    fun nextIntroPage() = intro.update { it?.copy(page = it.page + 1) }
+    private fun notShown(titles: List<MetaPreview>, state: IntroState): List<MetaPreview> {
+        val shown = state.shown.flatMap { listOfNotNull(it.id, it.imdbId) }.toSet()
+        return titles.filter { it.id !in shown && it.imdbId !in shown }
+    }
 
-    /** No vote, then liked, then disliked, then no vote again. */
-    fun vote(item: MetaPreview) {
-        val current = intro.value ?: return
-        val next = when (current.votes[item.id]) {
-            null -> true
-            true -> false
-            false -> null
+    fun showMoreTitles() = intro.update { state ->
+        if (state == null) return@update null
+        val left = notShown(toAsk, state)
+        state.copy(shown = state.shown + left.take(INTRO_PAGE), hasMore = left.size > INTRO_PAGE)
+    }
+
+    /** A picked title is saved as seen and liked, and brings similar ones; picking it again undoes that. */
+    fun pick(item: MetaPreview) {
+        val state = intro.value ?: return
+        val picked = item.id !in state.picked
+        intro.value = if (picked) {
+            val similar = ForYouRows.similarTo(item, notShown(knownTitles, state), IntroState.COLUMNS)
+            // Whole rows below the picked one: nothing moves under the cursor.
+            val row = state.shown.indexOfFirst { it.id == item.id } / IntroState.COLUMNS
+            val at = ((row + 1) * IntroState.COLUMNS).coerceAtMost(state.shown.size)
+            state.copy(shown = state.shown.take(at) + similar + state.shown.drop(at), picked = state.picked + item.id)
+        } else {
+            state.copy(picked = state.picked - item.id)
         }
-        intro.value = current.copy(votes = if (next == null) current.votes - item.id else current.votes + (item.id to next))
-        viewModelScope.launch { taste.set(item, next) }
+        val profileId = profileManager.activeProfileId.value
+        savingVote = viewModelScope.launch { taste.set(item, if (picked) true else null) }
+        viewModelScope.launch {
+            // Series need their episodes, which takes a while. One at a time and in order, or a quick
+            // second press could be saved before the first.
+            savingWatched.withLock {
+                if (profileManager.activeProfileId.value == profileId) posterOptions.setWatched(item, picked)
+            }
+        }
+        if (picked) viewModelScope.launch { learnMoreLike(item) }
+    }
+
+    /** Asks the catalogs for the genres of a pick, so that the next ones have more to choose from. */
+    private suspend fun learnMoreLike(item: MetaPreview) {
+        if (item.genres.isEmpty()) return
+        val sources = catalog.sourcesFor(PickerAnswers(genres = item.genres.toSet())).take(SuggestionCatalog.PARALLEL_REQUESTS)
+        loadCatalogs(sources)
+        val votes = imdbVotes.load()
+        knownTitles = ForYouRows.byFame(unseenTitles()) { votes?.get(it.imdbId ?: it.id) }
     }
 
     private suspend fun generalSources() =
@@ -203,7 +249,9 @@ class ForYouViewModel @Inject constructor(
 
     private suspend fun unseenTitles(): List<MetaPreview> {
         val seen = catalog.seenIds()
-        return catalog.titles().filter { it.id !in seen && it.imdbId !in seen }.distinctBy { it.imdbId ?: it.id }
+        return catalog.titles().filter { it.id !in seen && it.imdbId !in seen }
+            // The same title may come with its IMDb id from one catalog and without it from another.
+            .distinctBy { it.imdbId ?: it.id }.distinctBy { it.id }
     }
 
     private suspend fun loadRows(general: Boolean) {
@@ -285,6 +333,7 @@ class ForYouViewModel @Inject constructor(
         const val MIN_ROW = 4
         const val AI_POSITION = 2
         const val MIN_EVIDENCE = 5
+        const val INTRO_PAGE = 24
         const val SOURCES_PER_GROUP = 10
         const val LOAD_TIMEOUT_MS = 20_000L
         val MAX_AGE_MS = TimeUnit.DAYS.toMillis(7)

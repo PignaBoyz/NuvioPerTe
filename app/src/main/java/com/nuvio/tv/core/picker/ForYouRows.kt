@@ -70,9 +70,7 @@ object ForYouRows {
      */
     fun introTitles(titles: List<MetaPreview>, votes: (MetaPreview) -> Int?): List<MetaPreview> {
         fun known(series: Boolean): List<MetaPreview> {
-            val byGenre = titles.filter { isSeriesLikeType(it.apiType) == series && it.poster != null }
-                .distinctBy { it.imdbId ?: it.id }
-                .sortedWith(compareByDescending<MetaPreview> { votes(it) ?: it.voteCount ?: 0 }.thenByDescending { it.imdbRating ?: 0f })
+            val byGenre = byFame(titles.filter { isSeriesLikeType(it.apiType) == series }, votes)
                 .take(INTRO_POOL).groupBy { it.genres.firstOrNull().orEmpty() }.values
             return (0 until (byGenre.maxOfOrNull { it.size } ?: 0)).flatMap { turn -> byGenre.mapNotNull { it.getOrNull(turn) } }
         }
@@ -80,6 +78,18 @@ object ForYouRows {
         val series = known(series = true)
         return (0 until maxOf(movies.size, series.size)).flatMap { listOfNotNull(movies.getOrNull(it), series.getOrNull(it)) }
     }
+
+    /** What to ask next after [picked]: the closest of the best known titles in [known], which are ordered by fame. */
+    fun similarTo(picked: MetaPreview, known: List<MetaPreview>, count: Int): List<MetaPreview> {
+        val wanted = picked.genres.map { it.lowercase() }.toSet()
+        return known.map { it to similarity(it, wanted) }.filter { it.second >= MIN_SIMILARITY }
+            .take(INTRO_POOL).sortedByDescending { it.second }.take(count).map { it.first }
+    }
+
+    /** Best known titles first. */
+    fun byFame(titles: List<MetaPreview>, votes: (MetaPreview) -> Int?): List<MetaPreview> =
+        titles.filter { it.poster != null }.distinctBy { it.imdbId ?: it.id }
+            .sortedWith(compareByDescending<MetaPreview> { votes(it) ?: it.voteCount ?: 0 }.thenByDescending { it.imdbRating ?: 0f })
 
     /** Share of genres in common, from 0 to 1. */
     private fun similarity(item: MetaPreview, wanted: Set<String>): Float {
