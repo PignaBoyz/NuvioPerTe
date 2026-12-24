@@ -22,11 +22,8 @@ import com.nuvio.tv.domain.model.TmdbCollectionSourceType
 import com.nuvio.tv.domain.model.TraktCollectionSource
 import com.nuvio.tv.domain.model.TraktListSort
 import com.nuvio.tv.domain.model.TraktSortHow
-import com.nuvio.tv.domain.model.UserProfile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -51,26 +48,19 @@ class CollectionsDataStore @Inject constructor(
         private const val FEATURE = "collections"
     }
 
-    // Like the catalog order, collections follow the primary profile together with its addons.
-    private fun effectiveProfileId(profileId: Int, profiles: List<UserProfile>): Int =
-        if (profiles.firstOrNull { it.id == profileId }?.usesPrimaryAddons == true) 1 else profileId
-
-    private fun store(
-        profileId: Int = effectiveProfileId(profileManager.activeProfileId.value, profileManager.profiles.value)
-    ) = factory.get(profileId, FEATURE)
+    private fun store(profileId: Int = profileManager.activeProfileId.value) =
+        factory.get(profileId, FEATURE)
 
     private val gson = Gson()
     private val collectionsKey = stringPreferencesKey("collections_json")
     private fun string(resId: Int, vararg args: Any): String = appContext.getString(resId, *args)
 
     val collections: Flow<List<Collection>> =
-        combine(profileManager.activeProfileId, profileManager.profiles, ::effectiveProfileId)
-            .distinctUntilChanged()
-            .flatMapLatest { pid ->
-                factory.get(pid, FEATURE).data.map { prefs ->
-                    parseCollections(prefs[collectionsKey])
-                }
+        profileManager.activeProfileId.flatMapLatest { pid ->
+            factory.get(pid, FEATURE).data.map { prefs ->
+                parseCollections(prefs[collectionsKey])
             }
+        }
 
     suspend fun setCollections(collections: List<Collection>) {
         store().edit { prefs ->

@@ -371,6 +371,22 @@ class ProfileSettingsSyncService @Inject constructor(
             }
         }
 
+    /**
+     * Completes [copyProfileSetup] for a new profile with what it leaves out: addons, collections,
+     * catalog order and device specific player settings. Each profile then changes its own copy.
+     */
+    suspend fun copyAddonsAndLayout(sourceProfileId: Int, targetProfileId: Int) = withContext(Dispatchers.IO) {
+        listOf("addon_preferences", "collections", "layout_settings", PLAYER_SETTINGS_FEATURE).forEach { feature ->
+            val source = profileDataStoreFactory.get(sourceProfileId, feature).data.first()
+            profileDataStoreFactory.get(targetProfileId, feature).edit { target ->
+                source.asMap().forEach { (key, value) ->
+                    @Suppress("UNCHECKED_CAST")
+                    target[key as Preferences.Key<Any>] = value
+                }
+            }
+        }
+    }
+
     fun requestForegroundPull(force: Boolean = false) {
         providerCredentialSyncService.requestForegroundPull(force)
         mediaServerSyncService.requestForegroundPull(force)

@@ -199,8 +199,7 @@ class ProfileSelectionViewModel @Inject constructor(
                 val profile = profileManager.createProfile(
                     name = name,
                     avatarColorHex = avatarColorHex,
-                    // Copying the primary profile also shares its addons, catalogs, collections and plugins.
-                    usesPrimaryAddons = copyFromProfileId == 1,
+                    // Plugins only exist in the primary profile's folder, so a copy of it shares them.
                     usesPrimaryPlugins = copyFromProfileId == 1,
                     avatarId = avatarId
                 )
@@ -211,7 +210,9 @@ class ProfileSelectionViewModel @Inject constructor(
                             sourceProfileId = sourceProfileId,
                             targetProfileId = profile.id,
                             copyProviderCredentials = copyProviderCredentials
-                        )
+                        ).also {
+                            profileSettingsSyncService.copyAddonsAndLayout(sourceProfileId, profile.id)
+                        }
                     }
                     refreshProfilePinStates()
                     CreateProfileResult.Created(profile, copyResult)
