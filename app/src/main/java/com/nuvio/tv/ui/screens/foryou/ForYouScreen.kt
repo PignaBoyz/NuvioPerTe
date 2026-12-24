@@ -37,6 +37,7 @@ import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.posteroptions.PosterOptionsHost
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.theme.NuvioTheme
+import kotlinx.coroutines.delay
 
 /** "Per te": rows of unseen titles chosen from what the profile watched, saved and voted. */
 @Composable
@@ -71,6 +72,11 @@ private fun ForYouSuggestions(
         // The menu may have been opened while loading: do not take the focus away from it.
         if (!state.loading && hasFocus) restoreFocus = true
     }
+    LaunchedEffect(restoreFocus) {
+        // The card may be gone, for example just marked as seen: follow the viewer again.
+        delay(RESTORE_TIMEOUT_MS)
+        restoreFocus = false
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().onFocusChanged { hasFocus = it.hasFocus },
@@ -79,6 +85,7 @@ private fun ForYouSuggestions(
     ) {
         item(key = "header") { Header(state, headerFocus, viewModel) }
         items(state.rows, key = { it.key }) { row ->
+            val isFocusTarget = (viewModel.focusedRow ?: state.rows.first().key) == row.key
             var focusedId by remember { mutableStateOf<String?>(null) }
             CatalogRowSection(
                 catalogRow = row.toCatalogRow(),
@@ -91,12 +98,15 @@ private fun ForYouSuggestions(
                 showCatalogTypeSuffix = false,
                 isItemWatched = { it.id in seenIds || it.imdbId in seenIds },
                 onItemLongPress = { item, _ -> viewModel.posterOptions.show(item, item.sourceAddonBaseUrl) },
-                focusedItemIndex = if (restoreFocus && (viewModel.focusedRow ?: state.rows.first().key) == row.key) viewModel.focusedItem else -1,
+                focusedItemIndex = if (restoreFocus && isFocusTarget) viewModel.focusedItem else -1,
                 onItemFocused = { itemIndex ->
-                    restoreFocus = false
-                    viewModel.focusedRow = row.key
                     focusedId = row.items.getOrNull(itemIndex)?.id
-                    viewModel.focusedItem = itemIndex
+                    // Coming back, the system first focuses the leftmost visible card: that is not a choice.
+                    if (!restoreFocus || (isFocusTarget && itemIndex == viewModel.focusedItem)) {
+                        restoreFocus = false
+                        viewModel.focusedRow = row.key
+                        viewModel.focusedItem = itemIndex
+                    }
                 }
             )
             if (row.reason == ForYouReason.AI) {
@@ -211,3 +221,5 @@ private fun ForYouRow.toCatalogRow(): CatalogRow {
         )
     }
 }
+
+private const val RESTORE_TIMEOUT_MS = 1_500L
