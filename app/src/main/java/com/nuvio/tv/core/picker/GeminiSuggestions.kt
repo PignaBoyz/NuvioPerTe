@@ -4,10 +4,12 @@ import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.text.Normalizer
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -37,13 +39,14 @@ sealed interface AiAnswer {
     data class Ideas(val ideas: List<AiIdea>) : AiAnswer
     data object InvalidKey : AiAnswer
     data object LimitReached : AiAnswer
-    data object Failed : AiAnswer
+    /** [detail] is what went wrong, to show it: the viewer is the only one who can act on it. */
+    data class Failed(val detail: String) : AiAnswer
 }
 
 /** Asks Google's Gemini for titles, with the key the viewer typed on this TV. */
 class GeminiSuggestions @Inject constructor(httpClient: OkHttpClient) {
-    // Thinking before the answer can take longer than an ordinary request.
-    private val client = httpClient.newBuilder().readTimeout(90, TimeUnit.SECONDS).build()
+    // Nothing arrives until the whole answer is ready, which takes longer than an ordinary request.
+    private val client = httpClient.newBuilder().readTimeout(60, TimeUnit.SECONDS).build()
 
     /** Null when the service cannot be reached. */
     suspend fun accepts(key: String): Boolean? = withContext(Dispatchers.IO) {
@@ -58,21 +61,24 @@ class GeminiSuggestions @Inject constructor(httpClient: OkHttpClient) {
         }
     }
 
-    suspend fun suggest(key: String, evidence: TasteEvidence, language: String): AiAnswer = withContext(Dispatchers.IO) {
+    suspend fun suggest(key: String, evidence: TasteEvidence, language: String): AiAnswer {
         val body = requestBody(evidence, language)
-        var answer: AiAnswer = AiAnswer.Failed
+        var answer: AiAnswer = AiAnswer.Failed("")
         for (model in MODELS) {
-            answer = try {
-                client.newCall(request("models/$model:generateContent", key).post(body.toRequestBody(JSON)).build()).execute()
-                    .use { response -> read(response.code, response.body?.string().orEmpty()) }
-            } catch (e: IOException) {
-                Log.w(TAG, "No answer: ${e.javaClass.simpleName}")
-                AiAnswer.Failed
+            // Interruptible: a request nobody waits for any more must not use up the free limit.
+            answer = runInterruptible(Dispatchers.IO) {
+                try {
+                    client.newCall(request("models/$model:generateContent", key).post(body.toRequestBody(JSON)).build()).execute()
+                        .use { response -> read(response.code, response.body?.string().orEmpty()) }
+                } catch (e: IOException) {
+                    AiAnswer.Failed(if (e is SocketTimeoutException) "timeout" else e.javaClass.simpleName)
+                }
             }
-            // A retired or overloaded model: the next one may still answer.
-            if (answer != AiAnswer.Failed) break
+            if (answer is AiAnswer.Failed) Log.w(TAG, "$model: ${answer.detail}")
+            // A slow, overloaded, retired or used up model: each has its own limits, the next one may still answer.
+            if (answer is AiAnswer.Ideas || answer == AiAnswer.InvalidKey) break
         }
-        answer
+        return answer
     }
 
     // The key goes in a header: addresses end up in logs and caches.
@@ -82,16 +88,21 @@ class GeminiSuggestions @Inject constructor(httpClient: OkHttpClient) {
     companion object {
         private const val TAG = "GeminiSuggestions"
         private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
-        private const val IDEAS = 25
-        private val MODELS = listOf("gemini-3.8-flash", "gemini-flash-latest")
+        private const val IDEAS = 20
+        private const val MAX_DETAIL = 200
+        private val MODELS = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-latest")
         private val JSON = "application/json".toMediaType()
 
         internal fun read(code: Int, body: String): AiAnswer = when {
-            code == 200 -> parse(body).let { if (it.isEmpty()) AiAnswer.Failed else AiAnswer.Ideas(it) }
+            code == 200 -> parse(body).let { if (it.isEmpty()) AiAnswer.Failed("200, no titles") else AiAnswer.Ideas(it) }
             code == 429 -> AiAnswer.LimitReached
-            code == 401 || code == 403 || "API_KEY_INVALID" in body -> AiAnswer.InvalidKey
-            else -> AiAnswer.Failed
+            code == 401 || "API_KEY_INVALID" in body -> AiAnswer.InvalidKey
+            else -> AiAnswer.Failed("$code ${errorMessage(body)}".trim())
         }
+
+        private fun errorMessage(body: String): String = runCatching {
+            JsonParser.parseString(body).asJsonObject.getAsJsonObject("error").get("message").asString.take(MAX_DETAIL)
+        }.getOrDefault("")
 
         internal fun parse(body: String): List<AiIdea> = runCatching {
             val parts = JsonParser.parseString(body).asJsonObject.getAsJsonArray("candidates")[0].asJsonObject
@@ -142,6 +153,8 @@ class GeminiSuggestions @Inject constructor(httpClient: OkHttpClient) {
                 mapOf(
                     "contents" to listOf(mapOf("role" to "user", "parts" to listOf(mapOf("text" to prompt)))),
                     "generationConfig" to mapOf(
+                        // The usual depth took over a minute, too long to wait for in front of the TV.
+                        "thinkingConfig" to mapOf("thinkingLevel" to "LOW"),
                         "responseMimeType" to "application/json",
                         "responseSchema" to mapOf("type" to "ARRAY", "items" to idea)
                     )

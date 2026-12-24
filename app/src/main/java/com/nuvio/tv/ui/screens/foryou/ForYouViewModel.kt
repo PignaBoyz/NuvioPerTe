@@ -20,6 +20,7 @@ import com.nuvio.tv.domain.model.AiPick
 import com.nuvio.tv.domain.model.AiPicks
 import com.nuvio.tv.domain.model.CatalogFilter
 import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.domain.model.isSeriesLikeType
 import com.nuvio.tv.ui.components.posteroptions.PosterOptionsController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
@@ -66,7 +67,11 @@ data class ForYouUiState(
     val shownCount: Int = 0,
     val filter: CatalogFilter = CatalogFilter(),
     val rows: List<ForYouRow> = emptyList(),
+    /** The page of the AI is open instead of the other suggestions. */
+    val aiOpen: Boolean = false,
+    val aiRows: List<ForYouRow> = emptyList(),
     val aiStatus: AiStatus = AiStatus.OFF,
+    val aiError: String = "",
     /** Why the AI suggests a title, by title id. */
     val aiReasons: Map<String, String> = emptyMap(),
     val intro: IntroState? = null
@@ -84,11 +89,12 @@ class ForYouViewModel @Inject constructor(
 ) : ViewModel() {
 
     private data class Loaded(val titles: List<MetaPreview>, val taste: Map<String, Float>, val anchors: List<TasteAnchor>)
-    private data class Ai(val status: AiStatus = AiStatus.OFF, val picks: List<AiPick> = emptyList())
+    private data class Ai(val status: AiStatus = AiStatus.OFF, val picks: List<AiPick> = emptyList(), val error: String = "")
 
     private val loaded = MutableStateFlow<Loaded?>(null)
     private val filter = MutableStateFlow(CatalogFilter())
     private val ai = MutableStateFlow(Ai())
+    private val aiOpen = MutableStateFlow(false)
     private val intro = MutableStateFlow<IntroState?>(null)
     private var refreshJob: Job? = null
     private var aiJob: Job? = null
@@ -102,25 +108,29 @@ class ForYouViewModel @Inject constructor(
     var focusedRow: String? = null
     var focusedItem = 0
 
-    val state: StateFlow<ForYouUiState> = combine(loaded, filter, ai, intro) { data, filter, ai, intro ->
-        if (data == null) return@combine ForYouUiState(filter = filter, aiStatus = ai.status, intro = intro)
+    val state: StateFlow<ForYouUiState> = combine(loaded, filter, ai, aiOpen, intro) { data, filter, ai, aiOpen, intro ->
+        val (aiSeries, aiMovies) = ai.picks.map { it.item }.partition { isSeriesLikeType(it.apiType) }
+        val base = ForYouUiState(
+            filter = filter,
+            aiOpen = aiOpen,
+            aiRows = listOf(ForYouRow(ForYouReason.AI_MOVIES, "", aiMovies), ForYouRow(ForYouReason.AI_SERIES, "", aiSeries))
+                .filter { it.items.isNotEmpty() },
+            aiStatus = ai.status,
+            aiError = ai.error,
+            aiReasons = ai.picks.associate { it.item.id to it.reason },
+            intro = intro
+        )
+        if (data == null) return@combine base
         val shown = filter.applyTo(data.titles)
         val rows = ForYouRows.build(shown, data.taste, data.anchors, minRow = if (filter.isActive) 1 else MIN_ROW)
             // Rows are ranked by taste: a chosen order applies inside each of them.
-            .map { it.copy(items = filter.applyTo(it.items)) }.toMutableList()
-        val picked = filter.applyTo(ai.picks.map { it.item })
-        // After films and series: the answer comes late and must not push away what is being looked at.
-        if (picked.isNotEmpty()) rows.add(minOf(AI_POSITION, rows.size), ForYouRow(ForYouReason.AI, "", picked))
-        ForYouUiState(
+            .map { it.copy(items = filter.applyTo(it.items)) }
+        base.copy(
             loading = false,
             knowsTaste = data.taste.isNotEmpty(),
             titles = data.titles,
             shownCount = shown.size,
-            filter = filter,
-            rows = rows,
-            aiStatus = ai.status,
-            aiReasons = ai.picks.associate { it.item.id to it.reason },
-            intro = intro
+            rows = rows
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, ForYouUiState())
 
@@ -132,21 +142,27 @@ class ForYouViewModel @Inject constructor(
     init {
         posterOptions.bind(viewModelScope)
         // Runs at once, and again if the viewer switches profile.
-        viewModelScope.launch { profileManager.activeProfileId.collect { start(askAi = false) } }
+        viewModelScope.launch { profileManager.activeProfileId.collect { refresh() } }
     }
 
     fun setFilter(value: CatalogFilter) {
         filter.value = value
     }
 
-    fun refresh() = start(askAi = true)
+    fun openAi(open: Boolean) {
+        focusedRow = null
+        focusedItem = 0
+        aiOpen.value = open
+    }
 
-    private fun start(askAi: Boolean) = launchLoading {
+    fun refreshAi() = suggestWithAi(askNow = true)
+
+    fun refresh() = launchLoading {
         catalog.clear()
         val missing = MIN_EVIDENCE - catalog.evidence().size
         if (missing <= 0 || taste.isIntroSkipped()) {
             loadRows(general = true)
-            suggestWithAi(askAi)
+            suggestWithAi(askNow = false)
         } else {
             showIntro(needed = missing)
         }
@@ -300,12 +316,12 @@ class ForYouViewModel @Inject constructor(
                         aiPreferences.setPicks(profileId, AiPicks(System.currentTimeMillis(), found))
                         Ai(AiStatus.READY, found)
                     } else {
-                        Ai(AiStatus.FAILED, old)
+                        Ai(AiStatus.FAILED, old, "0/${answer.ideas.size}")
                     }
                 }
                 AiAnswer.InvalidKey -> Ai(AiStatus.INVALID_KEY, old)
                 AiAnswer.LimitReached -> Ai(AiStatus.LIMIT_REACHED, old)
-                AiAnswer.Failed -> Ai(AiStatus.FAILED, old)
+                is AiAnswer.Failed -> Ai(AiStatus.FAILED, old, answer.detail)
             }
         }
     }
@@ -331,7 +347,6 @@ class ForYouViewModel @Inject constructor(
 
     private companion object {
         const val MIN_ROW = 4
-        const val AI_POSITION = 2
         const val MIN_EVIDENCE = 5
         const val INTRO_PAGE = 24
         const val SOURCES_PER_GROUP = 10

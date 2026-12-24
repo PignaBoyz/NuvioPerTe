@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.foryou
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,7 +52,11 @@ fun ForYouScreen(
     if (intro != null) {
         ForYouIntro(intro, onPick = viewModel::pick, onMore = viewModel::showMoreTitles, onDone = viewModel::closeIntro)
     } else {
-        ForYouSuggestions(state, viewModel, onNavigateToDetail)
+        BackHandler(enabled = state.aiOpen) { viewModel.openAi(false) }
+        // Each page has its own scrolling and focus.
+        key(state.aiOpen) {
+            ForYouSuggestions(state, if (state.aiOpen) state.aiRows else state.rows, viewModel, onNavigateToDetail)
+        }
     }
 }
 
@@ -58,6 +64,7 @@ fun ForYouScreen(
 @Composable
 private fun ForYouSuggestions(
     state: ForYouUiState,
+    rows: List<ForYouRow>,
     viewModel: ForYouViewModel,
     onNavigateToDetail: (String, String, String?) -> Unit
 ) {
@@ -65,12 +72,12 @@ private fun ForYouSuggestions(
     val headerFocus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
     // Coming back from a title: focus the card that was open.
-    var restoreFocus by remember { mutableStateOf(!state.loading) }
+    var restoreFocus by remember { mutableStateOf(!state.loading && (!state.aiOpen || viewModel.focusedRow != null)) }
 
-    LaunchedEffect(Unit) { if (state.rows.isEmpty()) headerFocus.requestFocusAfterFrames() }
+    LaunchedEffect(Unit) { if (rows.isEmpty() || state.aiOpen) headerFocus.requestFocusAfterFrames() }
     LaunchedEffect(state.loading) {
         // The menu may have been opened while loading: do not take the focus away from it.
-        if (!state.loading && hasFocus) restoreFocus = true
+        if (!state.loading && hasFocus && !state.aiOpen) restoreFocus = true
     }
     LaunchedEffect(restoreFocus) {
         // The card may be gone, for example just marked as seen: follow the viewer again.
@@ -83,9 +90,11 @@ private fun ForYouSuggestions(
         contentPadding = PaddingValues(vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        item(key = "header") { Header(state, headerFocus, viewModel) }
-        items(state.rows, key = { it.key }) { row ->
-            val isFocusTarget = (viewModel.focusedRow ?: state.rows.first().key) == row.key
+        item(key = "header") {
+            if (state.aiOpen) AiHeader(state, headerFocus, viewModel) else Header(state, headerFocus, viewModel)
+        }
+        items(rows, key = { it.key }) { row ->
+            val isFocusTarget = (viewModel.focusedRow ?: rows.first().key) == row.key
             var focusedId by remember { mutableStateOf<String?>(null) }
             CatalogRowSection(
                 catalogRow = row.toCatalogRow(),
@@ -109,7 +118,7 @@ private fun ForYouSuggestions(
                     }
                 }
             )
-            if (row.reason == ForYouReason.AI) {
+            if (state.aiOpen) {
                 Text(
                     state.aiReasons[focusedId ?: row.items.first().id].orEmpty(),
                     modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl),
@@ -132,9 +141,6 @@ private fun ForYouSuggestions(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun Header(state: ForYouUiState, focus: FocusRequester, viewModel: ForYouViewModel) {
-    var editingKey by remember { mutableStateOf(false) }
-    val hasKey by viewModel.hasAiKey.collectAsStateWithLifecycle()
-    val aiMessage = state.aiStatus.message()
     Column(
         modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -156,13 +162,6 @@ private fun Header(state: ForYouUiState, focus: FocusRequester, viewModel: ForYo
             style = MaterialTheme.typography.bodyLarge,
             color = NuvioTheme.colors.TextSecondary
         )
-        if (aiMessage != null) {
-            Text(
-                stringResource(aiMessage),
-                style = MaterialTheme.typography.bodyMedium,
-                color = NuvioTheme.colors.TextSecondary
-            )
-        }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             CatalogFilterButton(
                 filter = state.filter,
@@ -173,9 +172,49 @@ private fun Header(state: ForYouUiState, focus: FocusRequester, viewModel: ForYo
             )
             Button(onClick = viewModel::refresh) { Text(stringResource(R.string.foryou_refresh)) }
             Button(onClick = viewModel::openIntro) { Text(stringResource(R.string.foryou_vote)) }
-            Button(onClick = { editingKey = true }) { Text(stringResource(R.string.foryou_ai)) }
+            Button(onClick = { viewModel.openAi(true) }) { Text(stringResource(R.string.foryou_ai)) }
         }
         if (state.loading) LoadingIndicator()
+    }
+}
+
+/** What the AI chose, how it is going, and the key it needs. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun AiHeader(state: ForYouUiState, focus: FocusRequester, viewModel: ForYouViewModel) {
+    var editingKey by remember { mutableStateOf(false) }
+    val hasKey by viewModel.hasAiKey.collectAsStateWithLifecycle()
+    Column(
+        modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            stringResource(R.string.foryou_ai_title),
+            style = MaterialTheme.typography.headlineLarge,
+            color = NuvioTheme.colors.TextPrimary
+        )
+        Text(
+            stringResource(if (hasKey) state.aiStatus.message() else R.string.foryou_ai_no_key),
+            style = MaterialTheme.typography.bodyLarge,
+            color = NuvioTheme.colors.TextSecondary
+        )
+        if (hasKey && state.aiError.isNotEmpty()) {
+            Text(
+                stringResource(R.string.foryou_ai_error, state.aiError),
+                style = MaterialTheme.typography.bodyMedium,
+                color = NuvioTheme.colors.TextSecondary
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Button(
+                onClick = { if (!hasKey) editingKey = true else if (state.aiStatus != AiStatus.LOADING) viewModel.refreshAi() },
+                modifier = Modifier.focusRequester(focus)
+            ) { Text(stringResource(if (hasKey) R.string.foryou_ai_refresh else R.string.foryou_ai_add_key)) }
+            Button(onClick = viewModel::openIntro) { Text(stringResource(R.string.foryou_vote)) }
+            if (hasKey) Button(onClick = { editingKey = true }) { Text(stringResource(R.string.foryou_ai_change_key)) }
+            Button(onClick = { viewModel.openAi(false) }) { Text(stringResource(R.string.foryou_ai_back)) }
+        }
+        if (hasKey && state.aiStatus == AiStatus.LOADING) LoadingIndicator()
     }
     if (editingKey) {
         AiKeyDialog(
@@ -187,9 +226,10 @@ private fun Header(state: ForYouUiState, focus: FocusRequester, viewModel: ForYo
     }
 }
 
-private fun AiStatus.message(): Int? = when (this) {
-    AiStatus.OFF, AiStatus.READY -> null
-    AiStatus.LOADING -> R.string.foryou_ai_loading
+private fun AiStatus.message(): Int = when (this) {
+    AiStatus.READY -> R.string.foryou_ai_ready
+    // With a key the AI is off only while the titles are loading.
+    AiStatus.OFF, AiStatus.LOADING -> R.string.foryou_ai_loading
     AiStatus.NEEDS_VOTES -> R.string.foryou_ai_needs_votes
     AiStatus.INVALID_KEY -> R.string.foryou_ai_invalid
     AiStatus.LIMIT_REACHED -> R.string.foryou_ai_limit
@@ -203,7 +243,8 @@ private fun ForYouRow.toCatalogRow(): CatalogRow {
     val title = when (reason) {
         ForYouReason.MOVIES -> stringResource(R.string.foryou_movies)
         ForYouReason.SERIES -> stringResource(R.string.foryou_series)
-        ForYouReason.AI -> stringResource(R.string.foryou_ai_row)
+        ForYouReason.AI_MOVIES -> stringResource(R.string.foryou_ai_movies)
+        ForYouReason.AI_SERIES -> stringResource(R.string.foryou_ai_series)
         ForYouReason.LIKED -> stringResource(R.string.foryou_because_liked, name)
         ForYouReason.WATCHED -> stringResource(R.string.foryou_because_watched, name)
         ForYouReason.GENRE -> stringResource(R.string.foryou_genre, name)

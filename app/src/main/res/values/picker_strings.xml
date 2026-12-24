@@ -49,12 +49,11 @@
     <string name="foryou_intro_done">Done (chosen: %1$d)</string>
     <string name="foryou_intro_more">Show others</string>
     <string name="foryou_ai">AI</string>
-    <string name="foryou_ai_row">Picked by the AI</string>
     <string name="foryou_ai_loading">The AI is looking for titles for you…</string>
     <string name="foryou_ai_needs_votes">The AI needs at least 5 titles you have voted or watched.</string>
-    <string name="foryou_ai_invalid">Google no longer accepts the AI key. Press AI to change it.</string>
-    <string name="foryou_ai_limit">The free AI limit is used up for now. The other suggestions still work.</string>
-    <string name="foryou_ai_failed">The AI did not answer. The other suggestions still work.</string>
+    <string name="foryou_ai_invalid">Google no longer accepts the key. Press Change key.</string>
+    <string name="foryou_ai_limit">The free limit is used up for now. Try again later.</string>
+    <string name="foryou_ai_failed">The AI did not answer. Press New suggestions to try again.</string>
     <string name="foryou_ai_title">Suggestions from the AI</string>
     <string name="foryou_ai_explain">Type your Gemini key. It stays on this TV and works for every profile. Google receives only the names of the titles you voted or watched.</string>
     <string name="foryou_ai_connected">A key is already saved. Type another one to replace it.</string>
@@ -66,4 +65,13 @@
     <string name="foryou_intro_missing">Still to choose: %1$d</string>
     <string name="foryou_intro_enough">That is enough. The more you choose, the better the suggestions.</string>
     <string name="foryou_intro_picked">Seen · 👍</string>
+    <string name="foryou_ai_movies">Films picked by the AI</string>
+    <string name="foryou_ai_series">Series picked by the AI</string>
+    <string name="foryou_ai_ready">Picked from what you liked and watched. They change every week, or when you press New suggestions.</string>
+    <string name="foryou_ai_no_key">Add your Gemini key to get suggestions from the AI. It stays on this TV and works for every profile.</string>
+    <string name="foryou_ai_error">Error: %1$s</string>
+    <string name="foryou_ai_refresh">New suggestions</string>
+    <string name="foryou_ai_add_key">Add the key</string>
+    <string name="foryou_ai_change_key">Change key</string>
+    <string name="foryou_ai_back">Back to For you</string>
 </resources>

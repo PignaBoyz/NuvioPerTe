@@ -49,12 +49,11 @@
     <string name="foryou_intro_done">Fatto (scelti: %1$d)</string>
     <string name="foryou_intro_more">Mostra altri</string>
     <string name="foryou_ai">AI</string>
-    <string name="foryou_ai_row">Consigliati dall\'AI</string>
     <string name="foryou_ai_loading">L\'AI sta cercando titoli per te…</string>
     <string name="foryou_ai_needs_votes">Per l\'AI servono almeno 5 titoli votati o visti.</string>
-    <string name="foryou_ai_invalid">Google non accetta più la chiave dell\'AI. Premi AI per cambiarla.</string>
-    <string name="foryou_ai_limit">Limite gratuito dell\'AI finito, per ora. Gli altri consigli funzionano lo stesso.</string>
-    <string name="foryou_ai_failed">L\'AI non ha risposto. Gli altri consigli funzionano lo stesso.</string>
+    <string name="foryou_ai_invalid">Google non accetta più la chiave. Premi Cambia chiave.</string>
+    <string name="foryou_ai_limit">Limite gratuito finito, per ora. Riprova più tardi.</string>
+    <string name="foryou_ai_failed">L\'AI non ha risposto. Premi Nuovi consigli per riprovare.</string>
     <string name="foryou_ai_title">Consigli dall\'AI</string>
     <string name="foryou_ai_explain">Scrivi la tua chiave Gemini. Resta su questa TV e vale per tutti i profili. A Google arrivano solo i nomi dei titoli votati o visti.</string>
     <string name="foryou_ai_connected">C\'è già una chiave salvata. Scrivine un\'altra per sostituirla.</string>
@@ -66,4 +65,13 @@
     <string name="foryou_intro_missing">Ne mancano ancora: %1$d</string>
     <string name="foryou_intro_enough">Bastano. Più ne scegli, più i consigli sono precisi.</string>
     <string name="foryou_intro_picked">Visto · 👍</string>
+    <string name="foryou_ai_movies">Film scelti dall\'AI</string>
+    <string name="foryou_ai_series">Serie scelte dall\'AI</string>
+    <string name="foryou_ai_ready">Scelti da quello che hai visto e ti è piaciuto. Cambiano ogni settimana, o quando premi Nuovi consigli.</string>
+    <string name="foryou_ai_no_key">Inserisci la tua chiave Gemini per avere i consigli dell\'AI. Resta su questa TV e vale per tutti i profili.</string>
+    <string name="foryou_ai_error">Errore: %1$s</string>
+    <string name="foryou_ai_refresh">Nuovi consigli</string>
+    <string name="foryou_ai_add_key">Inserisci chiave</string>
+    <string name="foryou_ai_change_key">Cambia chiave</string>
+    <string name="foryou_ai_back">Torna a Per te</string>
 </resources>

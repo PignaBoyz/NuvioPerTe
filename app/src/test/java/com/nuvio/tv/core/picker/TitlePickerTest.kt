@@ -172,7 +172,9 @@ class TitlePickerTest {
         assertFalse(idea.isNamed("Spirited", 2001))
         assertEquals(AiAnswer.LimitReached, GeminiSuggestions.read(429, ""))
         assertEquals(AiAnswer.InvalidKey, GeminiSuggestions.read(400, "API_KEY_INVALID"))
-        assertEquals(AiAnswer.Failed, GeminiSuggestions.read(200, "not json"))
+        assertTrue(GeminiSuggestions.read(200, "not json") is AiAnswer.Failed)
+        val overloaded = """{"error":{"code":503,"message":"The model is overloaded.","status":"UNAVAILABLE"}}"""
+        assertEquals(AiAnswer.Failed("503 The model is overloaded."), GeminiSuggestions.read(503, overloaded))
     }
 
     @Test

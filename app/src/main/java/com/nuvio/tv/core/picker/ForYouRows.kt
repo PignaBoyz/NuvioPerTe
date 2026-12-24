@@ -6,7 +6,7 @@ import com.nuvio.tv.domain.model.isSeriesLikeType
 /** A liked or watched title used to explain a row of suggestions. */
 data class TasteAnchor(val name: String, val genres: List<String>, val liked: Boolean)
 
-enum class ForYouReason { MOVIES, SERIES, AI, LIKED, WATCHED, GENRE }
+enum class ForYouReason { MOVIES, SERIES, AI_MOVIES, AI_SERIES, LIKED, WATCHED, GENRE }
 
 /** [name] is the title or the genre the row is about. */
 data class ForYouRow(val reason: ForYouReason, val name: String, val items: List<MetaPreview>)
