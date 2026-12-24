@@ -50,6 +50,10 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
+import com.nuvio.tv.ui.components.CatalogFilterButton
+import com.nuvio.tv.ui.components.CatalogFilterEagerLoad
+import com.nuvio.tv.ui.components.FILTER_MAX_SCANNED_ITEMS
+import com.nuvio.tv.ui.components.FILTER_SCROLLED_ITEMS
 import com.nuvio.tv.ui.components.EmptyScreenState
 import com.nuvio.tv.ui.components.GridContentCard
 import com.nuvio.tv.ui.components.LoadingIndicator
@@ -62,6 +66,8 @@ import com.nuvio.tv.ui.screens.home.HomeEvent
 import com.nuvio.tv.ui.screens.home.HomeViewModel
 import com.nuvio.tv.ui.screens.search.SearchEvent
 import com.nuvio.tv.ui.screens.search.SearchViewModel
+import com.nuvio.tv.domain.model.CatalogFilter
+import com.nuvio.tv.domain.model.CatalogRow
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.legacyKey
 import com.nuvio.tv.domain.model.stableItemKeys
@@ -117,10 +123,14 @@ fun CatalogSeeAllScreen(
     }
     val serverRow = serverCatalog?.row?.collectAsState()
     val serverFailed = serverCatalog?.failed?.collectAsState()
-    val catalogRow = when {
+    var filter by rememberSaveable(catalogKey) { mutableStateOf(CatalogFilter()) }
+    val loadedRow = when {
         serverCatalog != null -> serverRow?.value
         isSearchMode -> searchCatalogRow
         else -> homeCatalogRow
+    }
+    val catalogRow = remember(loadedRow, filter) {
+        if (filter.isActive) loadedRow?.let { it.copy(items = filter.applyTo(it.items)) } else loadedRow
     }
 
     LaunchedEffect(catalogKey, isSearchMode, catalogRow != null) {
@@ -148,8 +158,20 @@ fun CatalogSeeAllScreen(
         items.indexOfFirst { catalogItemFocusKey(it) == key }.takeIf { it >= 0 } ?: 0
     }
 
+    fun loadMore(row: CatalogRow) {
+        if (serverCatalog != null) {
+            serverCatalog.loadMore()
+        } else if (searchViewModel != null) {
+            searchViewModel.onEvent(SearchEvent.LoadMoreCatalog(row.catalogId, row.addonId, row.apiType))
+        } else {
+            viewModel.onEvent(HomeEvent.OnLoadMoreCatalog(row.catalogId, row.addonId, row.apiType))
+        }
+    }
+
+    CatalogFilterEagerLoad(filter, loadedRow, catalogKey) { loadedRow?.let(::loadMore) }
+
     // Load more when scrolling near the bottom
-    LaunchedEffect(gridState, catalogRow?.items?.size) {
+    LaunchedEffect(gridState, catalogRow?.items?.size, loadedRow?.items?.size, filter) {
         snapshotFlow {
             val lastVisible = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
             val total = gridState.layoutInfo.totalItemsCount
@@ -159,18 +181,10 @@ fun CatalogSeeAllScreen(
             .collect { (lastVisible, total) ->
                 if (total > 0 && lastVisible >= total - 10) {
                     val row = catalogRow
-                    if (row != null && row.hasMore && !row.isLoading) {
-                        if (serverCatalog != null) {
-                            serverCatalog.loadMore()
-                        } else if (isSearchMode) {
-                            searchViewModel.onEvent(
-                                SearchEvent.LoadMoreCatalog(row.catalogId, row.addonId, row.apiType)
-                            )
-                        } else {
-                            viewModel.onEvent(
-                                HomeEvent.OnLoadMoreCatalog(row.catalogId, row.addonId, row.apiType)
-                            )
-                        }
+                    val mayLoad = !filter.isActive || total > FILTER_SCROLLED_ITEMS ||
+                        (loadedRow?.items?.size ?: 0) < FILTER_MAX_SCANNED_ITEMS
+                    if (mayLoad && row != null && row.hasMore && !row.isLoading) {
+                        loadMore(row)
                     }
                 }
             }
@@ -216,6 +230,13 @@ fun CatalogSeeAllScreen(
                 text = catalogRow?.catalogName ?: stringResource(R.string.catalog_see_all_title_fallback),
                 style = MaterialTheme.typography.headlineLarge,
                 color = NuvioTheme.colors.TextPrimary
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            CatalogFilterButton(
+                filter = filter,
+                items = loadedRow?.items.orEmpty(),
+                shownCount = catalogRow?.items?.size ?: 0,
+                onFilterChange = { filter = it }
             )
         }
 

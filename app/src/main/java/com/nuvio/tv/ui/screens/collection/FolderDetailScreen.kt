@@ -76,8 +76,13 @@ import androidx.tv.material3.Tab
 import androidx.tv.material3.TabRow
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import com.nuvio.tv.domain.model.CatalogFilter
 import com.nuvio.tv.domain.model.FolderViewMode
 import com.nuvio.tv.domain.model.HomeLayout
+import com.nuvio.tv.ui.components.CatalogFilterButton
+import com.nuvio.tv.ui.components.CatalogFilterEagerLoad
+import com.nuvio.tv.ui.components.FILTER_MAX_SCANNED_ITEMS
+import com.nuvio.tv.ui.components.FILTER_SCROLLED_ITEMS
 import com.nuvio.tv.ui.components.CatalogRowSection
 import com.nuvio.tv.ui.components.ContentCard
 import com.nuvio.tv.ui.components.GridContentCard
@@ -179,6 +184,7 @@ fun FolderDetailScreen(
             onNavigateToDetail = onNavigateToDetailWithTrailer,
             onLoadMoreCatalog = viewModel::loadMoreForCatalog,
             onSelectTab = viewModel::selectTab,
+            onFilterChange = viewModel::setFilter,
             onLoadMoreForSelectedTab = { viewModel.loadMoreItems(viewModel.uiState.value.selectedTabIndex) },
             onSaveFocusState = { vi, vo, rk, ikm, m, ma, ri, ii ->
                 viewModel.saveFollowLayoutFocusState(vi, vo, rk, ikm, m, ma, ri, ii)
@@ -214,6 +220,7 @@ fun FolderDetailScreen(
                     folder = folder,
                     tabFocusState = tabFocusStates[uiState.selectedTabIndex] ?: FolderDetailGridFocusState(),
                     onSelectTab = viewModel::selectTab,
+                    onFilterChange = viewModel::setFilter,
                     onNavigateToDetail = onNavigateToDetail,
                     isItemWatched = isItemWatched,
                     onLoadMore = { viewModel.loadMoreItems(uiState.selectedTabIndex) },
@@ -260,6 +267,10 @@ fun FolderDetailScreen(
         }
     )
 }
+
+/** While filtering, titles move as pages load: the key must follow the title, not its position. */
+private fun gridItemKey(item: MetaPreview, index: Int, filter: CatalogFilter): String =
+    if (filter.isActive) "${item.apiType}:${item.id}" else "${item.id}_$index"
 
 @Composable
 private fun FolderLoadingIndicator() {
@@ -326,6 +337,7 @@ private fun TabbedGridContent(
     folder: com.nuvio.tv.domain.model.CollectionFolder,
     tabFocusState: FolderDetailGridFocusState,
     onSelectTab: (Int) -> Unit,
+    onFilterChange: (CatalogFilter) -> Unit,
     onNavigateToDetail: (String, String, String) -> Unit,
     onSaveFocusState: (Int, Int, String?) -> Unit,
     onLoadMore: () -> Unit = {},
@@ -335,6 +347,17 @@ private fun TabbedGridContent(
     val tabFocusRequesters = remember(uiState.tabs.size) { uiState.tabs.indices.map { FocusRequester() } }
     var gridHasFocus by remember { mutableStateOf(false) }
     var gridScrollToTopTrigger by remember { mutableIntStateOf(0) }
+    val filter = uiState.filter
+    val loadedItems = uiState.tabs.getOrNull(uiState.selectedTabIndex)?.catalogRow?.items.orEmpty()
+    val items = remember(loadedItems, filter) { filter.applyTo(loadedItems) }
+
+    // The filter button comes before the tabs: keep the initial focus on the tabs.
+    LaunchedEffect(Unit) {
+        if (uiState.tabs.size > 1 && !tabFocusState.hasSavedFocus) {
+            withFrameNanos { }
+            tabFocusRequesters.getOrNull(uiState.selectedTabIndex)?.let { runCatching { it.requestFocus() } }
+        }
+    }
 
     // Grid Back: focus on grid -> move focus to active tab (grid stays scrolled).
     BackHandler(enabled = gridHasFocus && uiState.tabs.size > 1) {
@@ -380,6 +403,16 @@ private fun TabbedGridContent(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 300.dp)
+        )
+
+        CatalogFilterButton(
+            filter = filter,
+            items = loadedItems,
+            shownCount = items.size,
+            onFilterChange = {
+                onFilterChange(it)
+                gridScrollToTopTrigger++
+            }
         )
 
         if (uiState.tabs.size > 1) {
@@ -446,7 +479,6 @@ private fun TabbedGridContent(
             }
         }
         currentTab.catalogRow != null -> {
-            val items = currentTab.catalogRow.items
             val posterCardStyle = PosterCardStyle(
                 width = uiState.posterCardWidthDp.dp,
                 height = (uiState.posterCardWidthDp * 1.5f).dp,
@@ -525,7 +557,8 @@ private fun TabbedGridContent(
             }
 
             val catalogRow = currentTab.catalogRow
-            LaunchedEffect(gridState, items.size) {
+            CatalogFilterEagerLoad(filter, catalogRow, uiState.selectedTabIndex, onLoadMore)
+            LaunchedEffect(gridState, items.size, catalogRow.items.size, filter) {
                 snapshotFlow {
                     val lastVisible = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
                     val total = gridState.layoutInfo.totalItemsCount
@@ -534,11 +567,24 @@ private fun TabbedGridContent(
                     .distinctUntilChanged()
                     .collect { (lastVisible, total) ->
                         if (total > 0 && lastVisible >= total - 10) {
-                            if (catalogRow != null && catalogRow.hasMore && !catalogRow.isLoading) {
+                            val mayLoad = !filter.isActive || total > FILTER_SCROLLED_ITEMS ||
+                                catalogRow.items.size < FILTER_MAX_SCANNED_ITEMS
+                            if (mayLoad && catalogRow.hasMore && !catalogRow.isLoading) {
                                 onLoadMore()
                             }
                         }
                     }
+            }
+
+            if (items.isEmpty() && filter.isActive) {
+                if (catalogRow.isLoading) {
+                    FolderLoadingIndicator()
+                } else {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.catalog_filter_empty), color = NuvioTheme.colors.TextSecondary)
+                    }
+                }
+                return
             }
 
             val globalLandscape = LocalLandscapePosterMode.current
@@ -563,9 +609,9 @@ private fun TabbedGridContent(
             ) {
                 itemsIndexed(
                     items = items,
-                    key = { index, item -> "${item.id}_$index" }
+                    key = { index, item -> gridItemKey(item, index, filter) }
                 ) { index, item ->
-                    val itemKey = "${item.id}_$index"
+                    val itemKey = gridItemKey(item, index, filter)
                     val focusReq = itemFocusRequesters.getOrPut(itemKey) { FocusRequester() }
                     GridContentCard(
                         item = item,
@@ -963,6 +1009,7 @@ private fun FollowLayoutContent(
     onNavigateToDetail: (String, String, String) -> Unit,
     onLoadMoreCatalog: (String, String, String) -> Unit = { _, _, _ -> },
     onSelectTab: (Int) -> Unit = {},
+    onFilterChange: (CatalogFilter) -> Unit,
     onLoadMoreForSelectedTab: () -> Unit = {},
     onSaveFocusState: (Int, Int, String?, Map<String, String>, Map<String, Int>, Map<String, String>, Int, Int) -> Unit,
     onSaveTabFocusState: (Int, Int, String?) -> Unit = { _, _, _ -> },
@@ -1057,6 +1104,7 @@ private fun FollowLayoutContent(
                     folder = uiState.folder ?: return,
                     tabFocusState = tabFocusState,
                     onSelectTab = onSelectTab,
+                    onFilterChange = onFilterChange,
                     onNavigateToDetail = onNavigateToDetail,
                     isItemWatched = isItemWatched,
                     onLoadMore = onLoadMoreForSelectedTab,

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_filter_button">Filtri</string>
+    <string name="catalog_filter_button_active">Filtri attivi</string>
+    <string name="catalog_filter_title">Filtri e ordinamento</string>
+    <string name="catalog_filter_hint">Destra e sinistra cambiano il valore</string>
+    <string name="catalog_filter_year_from">Dall\'anno</string>
+    <string name="catalog_filter_year_to">All\'anno</string>
+    <string name="catalog_filter_rating">Voto minimo</string>
+    <string name="catalog_filter_genre">Genere</string>
+    <string name="catalog_filter_sort">Ordina per</string>
+    <string name="catalog_filter_then">Poi per</string>
+    <string name="catalog_filter_any">Tutti</string>
+    <string name="catalog_filter_sort_default">Ordine del catalogo</string>
+    <string name="catalog_filter_sort_none">Nient\'altro</string>
+    <string name="catalog_filter_sort_rating">Voto più alto</string>
+    <string name="catalog_filter_sort_newest">Più recenti</string>
+    <string name="catalog_filter_sort_oldest">Più vecchi</string>
+    <string name="catalog_filter_sort_title">Titolo A-Z</string>
+    <string name="catalog_filter_reset">Azzera</string>
+    <string name="catalog_filter_done">Fatto</string>
+    <string name="catalog_filter_count">%1$d titoli su %2$d caricati</string>
+    <string name="catalog_filter_empty">Nessun titolo caricato corrisponde a questi filtri</string>
+</resources>

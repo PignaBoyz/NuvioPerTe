@@ -16,6 +16,7 @@ import com.nuvio.tv.data.trailer.TrailerService
 import com.nuvio.tv.data.local.CollectionsDataStore
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.domain.model.AddonCatalogCollectionSource
+import com.nuvio.tv.domain.model.CatalogFilter
 import com.nuvio.tv.domain.model.CatalogRow
 import com.nuvio.tv.domain.model.CollectionSource
 import com.nuvio.tv.domain.model.CollectionFolder
@@ -93,7 +94,8 @@ data class FolderDetailUiState(
     val selectedTabIndex: Int = 0,
     val isLoading: Boolean = true,
     val followLayoutHomeState: HomeUiState? = null,
-    val movieWatchedStatus: Map<String, Boolean> = emptyMap()
+    val movieWatchedStatus: Map<String, Boolean> = emptyMap(),
+    val filter: CatalogFilter = CatalogFilter()
 )
 
 data class FolderTab(
@@ -944,6 +946,8 @@ class FolderDetailViewModel @Inject constructor(
                             )
                             s.copy(tabs = tabs)
                         }
+                        // Otherwise one failed page leaves the All tab loading forever.
+                        rebuildAllTab()
                     }
                     NetworkResult.Loading -> {}
                 }
@@ -958,6 +962,12 @@ class FolderDetailViewModel @Inject constructor(
             row.catalogId == catalogId && row.addonId == addonId && row.apiType == type
         }
         if (tabIndex >= 0) loadMoreItems(tabIndex)
+    }
+
+    fun setFilter(filter: CatalogFilter) {
+        // Saved grid positions refer to the previous list.
+        _tabFocusStates.value = emptyMap()
+        _uiState.update { it.copy(filter = filter) }
     }
 
     fun selectTab(index: Int) {
