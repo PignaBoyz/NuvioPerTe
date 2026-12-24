@@ -75,6 +75,20 @@ class TitlePickerTest {
     }
 
     @Test
+    fun `a watched title without a vote counts between liked and disliked`() {
+        val taste = TitlePicker.tasteWeights(
+            listOf(
+                TasteSignal(listOf("Horror"), TitlePicker.LIKED),
+                TasteSignal(listOf("Dramma"), TitlePicker.WATCHED),
+                TasteSignal(listOf("Romantico"), TitlePicker.DISLIKED)
+            )
+        )
+        assertTrue(taste.getValue("horror") > taste.getValue("dramma"))
+        assertTrue(taste.getValue("dramma") > 0f)
+        assertTrue(taste.getValue("romantico") < 0f)
+    }
+
+    @Test
     fun `most voted keeps only the titles with most votes`() {
         val items = (1..60).map { title("tt$it") }
         val answers = PickerAnswers(mostVoted = true)
