@@ -1,6 +1,7 @@
 package com.nuvio.tv.data.local
 
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.gson.Gson
@@ -28,6 +29,7 @@ class TastePreferences @Inject constructor(
     private val gson = Gson()
     private val marksKey = stringPreferencesKey("marks")
     private val genresKey = stringPreferencesKey("watched_genres")
+    private val introKey = booleanPreferencesKey("intro_done")
 
     private val _question = MutableStateFlow<MetaPreview?>(null)
     /** Title just marked as watched, waiting for an opinion. Shown once for the whole app. */
@@ -64,6 +66,23 @@ class TastePreferences @Inject constructor(
             )
         }
         return recorded
+    }
+
+    /** Records the opinion on [item], or removes it when [liked] is null. */
+    suspend fun set(item: MetaPreview, liked: Boolean?) {
+        store(profileManager.activeProfileId.value).edit { prefs ->
+            val others = prefs.marks().filterNot { it.isFor(item) }
+            prefs[marksKey] = gson.toJson(
+                if (liked != null) others + TasteMark(item.id, item.imdbId, item.name, item.genres, liked) else others
+            )
+        }
+    }
+
+    /** Whether the active profile already went through the first questions of "Per te". */
+    suspend fun isIntroDone(): Boolean = store(profileManager.activeProfileId.value).data.first()[introKey] ?: false
+
+    suspend fun setIntroDone() {
+        store(profileManager.activeProfileId.value).edit { it[introKey] = true }
     }
 
     suspend fun getWatchedGenres(profileId: Int): Map<String, List<String>> =

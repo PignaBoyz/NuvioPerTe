@@ -42,4 +42,25 @@
     <string name="foryou_loading">Looking for something you may like…</string>
     <string name="foryou_empty">No title to suggest. Loosen the filters or press Refresh.</string>
     <string name="foryou_refresh">Refresh</string>
+    <string name="foryou_vote">Tell me your tastes</string>
+    <string name="foryou_intro_title">What did you like?</string>
+    <string name="foryou_intro_hint">OK once: 👍. Twice: 👎. Three times: no vote. Leave out what you have not seen.</string>
+    <string name="foryou_intro_skip">Skip</string>
+    <string name="foryou_intro_done">Done (%1$d voted)</string>
+    <string name="foryou_intro_more">Show others</string>
+    <string name="foryou_ai">AI</string>
+    <string name="foryou_ai_row">Picked by the AI</string>
+    <string name="foryou_ai_loading">The AI is looking for titles for you…</string>
+    <string name="foryou_ai_needs_votes">The AI needs at least 5 titles you have voted or watched.</string>
+    <string name="foryou_ai_invalid">Google no longer accepts the AI key. Press AI to change it.</string>
+    <string name="foryou_ai_limit">The free AI limit is used up for now. The other suggestions still work.</string>
+    <string name="foryou_ai_failed">The AI did not answer. The other suggestions still work.</string>
+    <string name="foryou_ai_title">Suggestions from the AI</string>
+    <string name="foryou_ai_explain">Type your Gemini key. It stays on this TV and works for every profile. Google receives only the names of the titles you voted or watched.</string>
+    <string name="foryou_ai_connected">A key is already saved. Type another one to replace it.</string>
+    <string name="foryou_ai_placeholder">Gemini key</string>
+    <string name="foryou_ai_checking">Checking…</string>
+    <string name="foryou_ai_refused">Google does not accept this key. If you have just created it, try again in a minute.</string>
+    <string name="foryou_ai_unreachable">I cannot reach Google. Check the connection.</string>
+    <string name="foryou_ai_remove">Remove the key</string>
 </resources>

@@ -17,6 +17,7 @@ import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.model.findCollectionCatalog
 import com.nuvio.tv.domain.model.isHomeRequestEligible
 import com.nuvio.tv.domain.model.isSeriesLikeType
+import com.nuvio.tv.domain.model.releaseYear
 import com.nuvio.tv.domain.model.skipStep
 import com.nuvio.tv.domain.model.supportsExtra
 import com.nuvio.tv.domain.repository.AddonRepository
@@ -123,7 +124,7 @@ class SuggestionCatalog @Inject constructor(
         return byGenre.shuffled() + ofType
     }
 
-    private suspend fun fetch(source: SuggestionSource): List<MetaPreview> = try {
+    private suspend fun fetch(source: SuggestionSource, search: String? = null): List<MetaPreview> = try {
         val result = catalogRepository.getCatalog(
             addonBaseUrl = source.addon.baseUrl,
             addonId = source.addon.id,
@@ -132,7 +133,7 @@ class SuggestionCatalog @Inject constructor(
             catalogName = source.catalog.name,
             type = source.catalog.apiType,
             skipStep = source.catalog.skipStep(),
-            extraArgs = source.genre?.let { mapOf("genre" to it) } ?: emptyMap(),
+            extraArgs = listOfNotNull(source.genre?.let { "genre" to it }, search?.let { "search" to it }).toMap(),
             supportsSkip = source.catalog.supportsExtra("skip"),
             posterScreen = CustomPosterScreen.COLLECTIONS
         ).first { it !is NetworkResult.Loading }
@@ -142,6 +143,36 @@ class SuggestionCatalog @Inject constructor(
         throw e
     } catch (_: Exception) {
         emptyList()
+    }
+
+    /** Looks for the catalog entry of a title suggested by the AI; null when no addon knows it. */
+    suspend fun find(idea: AiIdea): MetaPreview? {
+        val searchable = addonRepository.getInstalledAddons().first().enabledAddons().flatMap { addon ->
+            addon.catalogs.filter { it.supportsExtra("search") && isSeriesLikeType(it.apiType) == idea.series }
+                .map { SuggestionSource(addon, it, null) }
+        }.take(MAX_SEARCHES)
+        for (name in listOf(idea.title, idea.originalTitle).distinct()) {
+            for (source in searchable) {
+                fetch(source, search = name).firstOrNull { idea.isNamed(it.name, it.releaseYear()) }?.let { return it }
+            }
+        }
+        return null
+    }
+
+    /** Names only: this is what leaves the TV when the viewer turned the AI on. */
+    suspend fun evidence(): TasteEvidence {
+        val marks = profileIds().flatMap { taste.getMarks(it) }
+        val marked = marks.flatMap { listOfNotNull(it.id, it.imdbId) }.toSet()
+        val watched = profileIds().flatMap { id ->
+            watchedItems.getAllItems(id).map { Triple(it.contentId, it.title, it.watchedAt) } +
+                watchProgress.getAllRawEntries(id).values.filter { it.isCompleted() }.map { Triple(it.contentId, it.name, it.lastWatched) }
+        }.filter { it.first !in marked }.sortedByDescending { it.third }.distinctBy { it.first }
+        fun List<String>.latest() = filter { it.isNotBlank() }.distinct().take(MAX_NAMES)
+        return TasteEvidence(
+            liked = marks.asReversed().filter { it.liked }.map { it.name }.latest(),
+            disliked = marks.asReversed().filter { !it.liked }.map { it.name }.latest(),
+            watched = watched.map { it.second }.latest()
+        )
     }
 
     /** Ids of every title watched to the end, marked as watched or voted. */
@@ -187,6 +218,8 @@ class SuggestionCatalog @Inject constructor(
 
     companion object {
         const val PARALLEL_REQUESTS = 6
+        private const val MAX_SEARCHES = 3
+        private const val MAX_NAMES = 80
         private const val GENRE_LOOKUPS = 24
         private const val GENRE_LOOKUP_TIMEOUT_MS = 8_000L
     }

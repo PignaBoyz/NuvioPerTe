@@ -6,7 +6,7 @@ import com.nuvio.tv.domain.model.isSeriesLikeType
 /** A liked or watched title used to explain a row of suggestions. */
 data class TasteAnchor(val name: String, val genres: List<String>, val liked: Boolean)
 
-enum class ForYouReason { MOVIES, SERIES, LIKED, WATCHED, GENRE }
+enum class ForYouReason { MOVIES, SERIES, AI, LIKED, WATCHED, GENRE }
 
 /** [name] is the title or the genre the row is about. */
 data class ForYouRow(val reason: ForYouReason, val name: String, val items: List<MetaPreview>)
@@ -64,6 +64,23 @@ object ForYouRows {
         return rows
     }
 
+    /**
+     * Titles for the first questions: the best known ones, half films and half series, taking
+     * genres in turn so that they do not all look alike.
+     */
+    fun introTitles(titles: List<MetaPreview>, votes: (MetaPreview) -> Int?): List<MetaPreview> {
+        fun known(series: Boolean): List<MetaPreview> {
+            val byGenre = titles.filter { isSeriesLikeType(it.apiType) == series && it.poster != null }
+                .distinctBy { it.imdbId ?: it.id }
+                .sortedWith(compareByDescending<MetaPreview> { votes(it) ?: it.voteCount ?: 0 }.thenByDescending { it.imdbRating ?: 0f })
+                .take(INTRO_POOL).groupBy { it.genres.firstOrNull().orEmpty() }.values
+            return (0 until (byGenre.maxOfOrNull { it.size } ?: 0)).flatMap { turn -> byGenre.mapNotNull { it.getOrNull(turn) } }
+        }
+        val movies = known(series = false)
+        val series = known(series = true)
+        return (0 until maxOf(movies.size, series.size)).flatMap { listOfNotNull(movies.getOrNull(it), series.getOrNull(it)) }
+    }
+
     /** Share of genres in common, from 0 to 1. */
     private fun similarity(item: MetaPreview, wanted: Set<String>): Float {
         val genres = item.genres.map { it.lowercase() }.toSet()
@@ -72,4 +89,5 @@ object ForYouRows {
     }
 
     private const val MIN_SIMILARITY = 0.34f
+    private const val INTRO_POOL = 60
 }

@@ -141,6 +141,32 @@ class TitlePickerTest {
     }
 
     @Test
+    fun `first questions mix films and series and start from the best known`() {
+        fun known(id: String, genre: String, type: ContentType) = title(id, genre = genre, type = type).copy(poster = "p")
+        val titles = (1..5).map { known("h$it", "Horror", ContentType.MOVIE) } +
+            (1..5).map { known("c$it", "Commedia", ContentType.MOVIE) } + (1..5).map { known("s$it", "Dramma", ContentType.SERIES) }
+        val votes = mapOf("h1" to 900, "h2" to 800, "c1" to 700, "s3" to 600)
+        val asked = ForYouRows.introTitles(titles) { votes[it.id] }.map { it.id }
+        assertEquals(listOf("h1", "s3", "c1"), asked.take(3))
+        assertEquals(titles.size, asked.toSet().size)
+    }
+
+    @Test
+    fun `answers of the ai are read and matched to catalog titles`() {
+        val text = """[{\"title\":\"La città incantata\",\"originalTitle\":\"Spirited Away\",\"year\":2001,\"type\":\"movie\",\"reason\":\"Perché sì\"},{\"broken\":1}]"""
+        val body = """{"candidates":[{"content":{"parts":[{"text":"hmm","thought":true},{"text":"$text"}]}}]}"""
+        val idea = (GeminiSuggestions.read(200, body) as AiAnswer.Ideas).ideas.single()
+        assertEquals("Perché sì", idea.reason)
+        assertTrue(idea.isNamed("La Citta Incantata", 2002))
+        assertTrue(idea.isNamed("Spirited Away", null))
+        assertFalse(idea.isNamed("Spirited Away", 2015))
+        assertFalse(idea.isNamed("Spirited", 2001))
+        assertEquals(AiAnswer.LimitReached, GeminiSuggestions.read(429, ""))
+        assertEquals(AiAnswer.InvalidKey, GeminiSuggestions.read(400, "API_KEY_INVALID"))
+        assertEquals(AiAnswer.Failed, GeminiSuggestions.read(200, "not json"))
+    }
+
+    @Test
     fun `backup copies tastes only and puts them back`() {
         val root = File.createTempFile("backup", "").apply { delete(); mkdirs() }
         try {

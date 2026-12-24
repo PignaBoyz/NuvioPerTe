@@ -42,4 +42,25 @@
     <string name="foryou_loading">Cerco qualcosa che ti possa piacere…</string>
     <string name="foryou_empty">Nessun titolo da consigliare. Allarga i filtri o premi Aggiorna.</string>
     <string name="foryou_refresh">Aggiorna</string>
+    <string name="foryou_vote">Dimmi i tuoi gusti</string>
+    <string name="foryou_intro_title">Cosa ti è piaciuto?</string>
+    <string name="foryou_intro_hint">OK una volta: 👍. Due volte: 👎. Tre volte: togli. Lascia stare quello che non hai visto.</string>
+    <string name="foryou_intro_skip">Salta</string>
+    <string name="foryou_intro_done">Fatto (%1$d votati)</string>
+    <string name="foryou_intro_more">Mostra altri</string>
+    <string name="foryou_ai">AI</string>
+    <string name="foryou_ai_row">Consigliati dall\'AI</string>
+    <string name="foryou_ai_loading">L\'AI sta cercando titoli per te…</string>
+    <string name="foryou_ai_needs_votes">Per l\'AI servono almeno 5 titoli votati o visti.</string>
+    <string name="foryou_ai_invalid">Google non accetta più la chiave dell\'AI. Premi AI per cambiarla.</string>
+    <string name="foryou_ai_limit">Limite gratuito dell\'AI finito, per ora. Gli altri consigli funzionano lo stesso.</string>
+    <string name="foryou_ai_failed">L\'AI non ha risposto. Gli altri consigli funzionano lo stesso.</string>
+    <string name="foryou_ai_title">Consigli dall\'AI</string>
+    <string name="foryou_ai_explain">Scrivi la tua chiave Gemini. Resta su questa TV e vale per tutti i profili. A Google arrivano solo i nomi dei titoli votati o visti.</string>
+    <string name="foryou_ai_connected">C\'è già una chiave salvata. Scrivine un\'altra per sostituirla.</string>
+    <string name="foryou_ai_placeholder">Chiave Gemini</string>
+    <string name="foryou_ai_checking">Controllo…</string>
+    <string name="foryou_ai_refused">Google non accetta questa chiave. Se l\'hai appena creata, riprova tra un minuto.</string>
+    <string name="foryou_ai_unreachable">Non riesco a contattare Google. Controlla la connessione.</string>
+    <string name="foryou_ai_remove">Togli la chiave</string>
 </resources>

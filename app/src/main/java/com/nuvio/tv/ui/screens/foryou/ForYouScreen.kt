@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +45,21 @@ fun ForYouScreen(
     onNavigateToDetail: (String, String, String?) -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val intro = state.intro
+    if (intro != null) {
+        ForYouIntro(intro, onVote = viewModel::vote, onMore = viewModel::nextIntroPage, onDone = viewModel::closeIntro)
+    } else {
+        ForYouSuggestions(state, viewModel, onNavigateToDetail)
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun ForYouSuggestions(
+    state: ForYouUiState,
+    viewModel: ForYouViewModel,
+    onNavigateToDetail: (String, String, String?) -> Unit
+) {
     val seenIds by viewModel.seenIds.collectAsStateWithLifecycle()
     val headerFocus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
@@ -63,7 +78,8 @@ fun ForYouScreen(
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         item(key = "header") { Header(state, headerFocus, viewModel) }
-        itemsIndexed(state.rows, key = { _, row -> "${row.reason}:${row.name}" }) { index, row ->
+        items(state.rows, key = { it.key }) { row ->
+            var focusedId by remember { mutableStateOf<String?>(null) }
             CatalogRowSection(
                 catalogRow = row.toCatalogRow(),
                 onItemClick = { id, type, _ ->
@@ -75,13 +91,23 @@ fun ForYouScreen(
                 showCatalogTypeSuffix = false,
                 isItemWatched = { it.id in seenIds || it.imdbId in seenIds },
                 onItemLongPress = { item, _ -> viewModel.posterOptions.show(item, item.sourceAddonBaseUrl) },
-                focusedItemIndex = if (restoreFocus && index == viewModel.focusedRow) viewModel.focusedItem else -1,
+                focusedItemIndex = if (restoreFocus && (viewModel.focusedRow ?: state.rows.first().key) == row.key) viewModel.focusedItem else -1,
                 onItemFocused = { itemIndex ->
                     restoreFocus = false
-                    viewModel.focusedRow = index
+                    viewModel.focusedRow = row.key
+                    focusedId = row.items.getOrNull(itemIndex)?.id
                     viewModel.focusedItem = itemIndex
                 }
             )
+            if (row.reason == ForYouReason.AI) {
+                Text(
+                    state.aiReasons[focusedId ?: row.items.first().id].orEmpty(),
+                    modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = NuvioTheme.colors.TextSecondary,
+                    maxLines = 2
+                )
+            }
         }
     }
 
@@ -96,6 +122,9 @@ fun ForYouScreen(
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun Header(state: ForYouUiState, focus: FocusRequester, viewModel: ForYouViewModel) {
+    var editingKey by remember { mutableStateOf(false) }
+    val hasKey by viewModel.hasAiKey.collectAsStateWithLifecycle()
+    val aiMessage = state.aiStatus.message()
     Column(
         modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -117,6 +146,13 @@ private fun Header(state: ForYouUiState, focus: FocusRequester, viewModel: ForYo
             style = MaterialTheme.typography.bodyLarge,
             color = NuvioTheme.colors.TextSecondary
         )
+        if (aiMessage != null) {
+            Text(
+                stringResource(aiMessage),
+                style = MaterialTheme.typography.bodyMedium,
+                color = NuvioTheme.colors.TextSecondary
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             CatalogFilterButton(
                 filter = state.filter,
@@ -126,16 +162,38 @@ private fun Header(state: ForYouUiState, focus: FocusRequester, viewModel: ForYo
                 modifier = Modifier.focusRequester(focus)
             )
             Button(onClick = viewModel::refresh) { Text(stringResource(R.string.foryou_refresh)) }
+            Button(onClick = viewModel::openIntro) { Text(stringResource(R.string.foryou_vote)) }
+            Button(onClick = { editingKey = true }) { Text(stringResource(R.string.foryou_ai)) }
         }
         if (state.loading) LoadingIndicator()
     }
+    if (editingKey) {
+        AiKeyDialog(
+            hasKey = hasKey,
+            onSave = viewModel::saveAiKey,
+            onRemove = viewModel::removeAiKey,
+            onDismiss = { editingKey = false }
+        )
+    }
 }
+
+private fun AiStatus.message(): Int? = when (this) {
+    AiStatus.OFF, AiStatus.READY -> null
+    AiStatus.LOADING -> R.string.foryou_ai_loading
+    AiStatus.NEEDS_VOTES -> R.string.foryou_ai_needs_votes
+    AiStatus.INVALID_KEY -> R.string.foryou_ai_invalid
+    AiStatus.LIMIT_REACHED -> R.string.foryou_ai_limit
+    AiStatus.FAILED -> R.string.foryou_ai_failed
+}
+
+private val ForYouRow.key: String get() = "$reason:$name"
 
 @Composable
 private fun ForYouRow.toCatalogRow(): CatalogRow {
     val title = when (reason) {
         ForYouReason.MOVIES -> stringResource(R.string.foryou_movies)
         ForYouReason.SERIES -> stringResource(R.string.foryou_series)
+        ForYouReason.AI -> stringResource(R.string.foryou_ai_row)
         ForYouReason.LIKED -> stringResource(R.string.foryou_because_liked, name)
         ForYouReason.WATCHED -> stringResource(R.string.foryou_because_watched, name)
         ForYouReason.GENRE -> stringResource(R.string.foryou_genre, name)
@@ -145,7 +203,7 @@ private fun ForYouRow.toCatalogRow(): CatalogRow {
             addonId = "for_you",
             addonName = "",
             addonBaseUrl = "",
-            catalogId = "$reason:$name",
+            catalogId = key,
             catalogName = title,
             type = ContentType.MOVIE,
             items = items,
