@@ -1,0 +1,75 @@
+package com.nuvio.tv.core.picker
+
+import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.domain.model.isSeriesLikeType
+
+/** A liked or watched title used to explain a row of suggestions. */
+data class TasteAnchor(val name: String, val genres: List<String>, val liked: Boolean)
+
+enum class ForYouReason { MOVIES, SERIES, LIKED, WATCHED, GENRE }
+
+/** [name] is the title or the genre the row is about. */
+data class ForYouRow(val reason: ForYouReason, val name: String, val items: List<MetaPreview>)
+
+object ForYouRows {
+    private const val ROW_SIZE = 20
+    private const val MAX_ANCHORS = 4
+    private const val MAX_GENRES = 3
+    private const val LIKED_GENRE = 0.3f
+
+    /** The viewer's favourite genres, best first. */
+    fun favouriteGenres(taste: Map<String, Float>): List<String> =
+        taste.filterValues { it >= LIKED_GENRE }.entries.sortedByDescending { it.value }.take(MAX_GENRES).map { it.key }
+
+    /**
+     * Rows of the "Per te" area out of [titles], which are all unseen. A title appears once.
+     * Rows shorter than [minRow] are left out. Without any known taste the best rated titles are
+     * shown, with rows for the most common genres.
+     */
+    fun build(
+        titles: List<MetaPreview>,
+        taste: Map<String, Float>,
+        anchors: List<TasteAnchor>,
+        minRow: Int = 4
+    ): List<ForYouRow> {
+        val ranked = titles.distinctBy { it.imdbId ?: it.id }
+            .map { it to TitlePicker.score(it, taste) }.sortedByDescending { it.second }.map { it.first }
+        val used = HashSet<String>()
+        val rows = mutableListOf<ForYouRow>()
+        fun add(reason: ForYouReason, name: String, candidates: List<MetaPreview>) {
+            val items = candidates.filter { it.id !in used }.take(ROW_SIZE)
+            if (items.size < minRow) return
+            items.forEach { used += it.id }
+            rows += ForYouRow(reason, name, items)
+        }
+
+        add(ForYouReason.MOVIES, "", ranked.filter { !isSeriesLikeType(it.apiType) })
+        add(ForYouReason.SERIES, "", ranked.filter { isSeriesLikeType(it.apiType) })
+        anchors.take(MAX_ANCHORS).forEach { anchor ->
+            val wanted = anchor.genres.map { canonicalGenre(it).lowercase() }.toSet()
+            // Sorting is stable: equally similar titles stay ordered by taste and rating.
+            val similar = ranked.map { it to similarity(it, wanted) }.filter { it.second >= MIN_SIMILARITY }
+                .sortedByDescending { it.second }.map { it.first }
+            add(if (anchor.liked) ForYouReason.LIKED else ForYouReason.WATCHED, anchor.name, similar)
+        }
+        val genres = favouriteGenres(taste).ifEmpty {
+            ranked.flatMap { it.genres }.groupingBy { it.lowercase() }.eachCount().entries
+                .sortedByDescending { it.value }.take(MAX_GENRES).map { it.key }
+        }
+        genres.forEach { genre ->
+            val matching = ranked.filter { item -> item.genres.any { it.equals(genre, ignoreCase = true) } }
+            val name = matching.firstOrNull()?.genres?.first { it.equals(genre, ignoreCase = true) } ?: return@forEach
+            add(ForYouReason.GENRE, name, matching)
+        }
+        return rows
+    }
+
+    /** Share of genres in common, from 0 to 1. */
+    private fun similarity(item: MetaPreview, wanted: Set<String>): Float {
+        val genres = item.genres.map { it.lowercase() }.toSet()
+        val all = (genres + wanted).size
+        return if (all == 0) 0f else genres.count { it in wanted }.toFloat() / all
+    }
+
+    private const val MIN_SIMILARITY = 0.34f
+}

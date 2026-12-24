@@ -31,4 +31,15 @@
     <string name="picker_disliked">👎 I did not like it</string>
     <string name="picker_liked_question">Did you like it?</string>
     <string name="picker_liked_skip">Skip</string>
+    <string name="foryou_title">For you</string>
+    <string name="foryou_movies">Movies picked for you</string>
+    <string name="foryou_series">Series picked for you</string>
+    <string name="foryou_because_liked">Because you liked %1$s</string>
+    <string name="foryou_because_watched">Because you watched %1$s</string>
+    <string name="foryou_genre">More %1$s</string>
+    <string name="foryou_note">Based on what you watch and vote in this profile. Titles you have already seen are left out.</string>
+    <string name="foryou_no_taste">I do not know your taste yet: these are well rated titles. Mark what you have seen, or vote 👍 and 👎, then press Refresh.</string>
+    <string name="foryou_loading">Looking for something you may like…</string>
+    <string name="foryou_empty">No title to suggest. Loosen the filters or press Refresh.</string>
+    <string name="foryou_refresh">Refresh</string>
 </resources>

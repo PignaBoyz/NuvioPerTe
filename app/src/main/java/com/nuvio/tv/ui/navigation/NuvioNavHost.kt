@@ -1368,6 +1368,14 @@ private fun PlaybackNavHost(
             )
         }
 
+        rootComposable(Screen.ForYou.route) {
+            com.nuvio.tv.ui.screens.foryou.ForYouScreen(
+                onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
+                    navController.navigate(Screen.Detail.createRoute(itemId, itemType, addonBaseUrl))
+                }
+            )
+        }
+
         rootComposable(Screen.Picker.route) {
             com.nuvio.tv.ui.screens.picker.PickerScreen(
                 onNavigateToDetail = { itemId, itemType, addonBaseUrl ->

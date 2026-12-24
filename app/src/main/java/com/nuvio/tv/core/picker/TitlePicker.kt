@@ -93,7 +93,7 @@ object TitlePicker {
 
     private fun Map<String, Float>.of(genre: String): Float = this[canonicalGenre(genre).lowercase()] ?: 0f
 
-    private fun score(item: MetaPreview, taste: Map<String, Float>): Float {
+    internal fun score(item: MetaPreview, taste: Map<String, Float>): Float {
         val affinity = item.genres.map { taste.of(it) }.takeIf { it.isNotEmpty() }?.average()?.toFloat() ?: 0f
         val quality = ((item.imdbRating ?: 5f) - 5f) / 5f
         return (1f + 3f * affinity + quality).coerceAtLeast(0.1f).let { it * it }

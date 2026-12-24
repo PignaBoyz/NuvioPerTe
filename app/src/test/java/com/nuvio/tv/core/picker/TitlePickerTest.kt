@@ -114,6 +114,54 @@ class TitlePickerTest {
     }
 
     @Test
+    fun `for you explains rows with liked titles and never repeats a title`() {
+        val items = (1..60).map { title("h$it") } + (1..30).map { title("s$it", type = ContentType.SERIES) } +
+            (1..10).map { title("r$it", genre = "Romantico", rating = 9f) }
+        val taste = TitlePicker.tasteWeights(
+            listOf(TasteSignal(listOf("Horror"), TitlePicker.LIKED), TasteSignal(listOf("Romance"), TitlePicker.DISLIKED))
+        )
+        val rows = ForYouRows.build(items, taste, listOf(TasteAnchor("Film amato", listOf("Horror"), liked = true)))
+        assertEquals(
+            listOf(ForYouReason.MOVIES, ForYouReason.SERIES, ForYouReason.LIKED, ForYouReason.GENRE), rows.map { it.reason }
+        )
+        assertEquals("Film amato", rows[2].name)
+        val shown = rows.flatMap { it.items }.map { it.id }
+        assertEquals(shown.size, shown.toSet().size)
+        // A disliked genre does not come up while there is something better.
+        assertTrue(shown.none { it.startsWith("r") })
+    }
+
+    @Test
+    fun `for you still suggests something without any known taste`() {
+        val items = (1..40).map { title("tt$it", rating = it / 5f) }
+        val rows = ForYouRows.build(items, emptyMap(), emptyList())
+        assertEquals("tt40", rows.first().items.first().id)
+        assertEquals(ForYouReason.GENRE, rows.last().reason)
+        assertTrue(ForYouRows.build(emptyList(), emptyMap(), emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `backup copies tastes only and puts them back`() {
+        val root = File.createTempFile("backup", "").apply { delete(); mkdirs() }
+        try {
+            val stored = File(root, "datastore").apply { mkdirs() }
+            val backup = File(root, "backup")
+            fun file(name: String) = File(stored, "$name.preferences_pb")
+            file("taste_preferences").writeText("andrea")
+            file("taste_preferences_p2").writeText("anna")
+            file("addon_preferences").writeText("secret")
+            assertEquals(2, TasteBackupReceiver.save(stored, backup))
+            assertFalse(File(backup, "addon_preferences.preferences_pb").exists())
+            file("taste_preferences_p2").writeText("changed")
+            assertEquals(2, TasteBackupReceiver.restore(backup, stored))
+            assertEquals("anna", file("taste_preferences_p2").readText())
+            assertEquals("secret", file("addon_preferences").readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `votes are found after parsing and saving`() {
         val tsv = "tconst\taverageRating\tnumVotes\ntt0000001\t5.7\t2250\ntt10000000\t6.0\t900\ntt0133093\t8.7\t2100000\ntt0000002\t5.4\t330\n"
         val file = File.createTempFile("votes", ".bin")
