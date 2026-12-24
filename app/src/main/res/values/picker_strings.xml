@@ -29,4 +29,6 @@
     <string name="picker_empty_hint">Try with fewer conditions.</string>
     <string name="picker_liked">👍 I liked it</string>
     <string name="picker_disliked">👎 I did not like it</string>
+    <string name="picker_liked_question">Did you like it?</string>
+    <string name="picker_liked_skip">Skip</string>
 </resources>

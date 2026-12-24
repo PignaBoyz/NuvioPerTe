@@ -20,6 +20,7 @@ import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.AddonCatalogCollectionSource
 import com.nuvio.tv.domain.model.CatalogDescriptor
 import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.domain.model.TasteMark
 import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.model.findCollectionCatalog
 import com.nuvio.tv.domain.model.isHomeRequestEligible
@@ -231,9 +232,12 @@ class PickerViewModel @Inject constructor(
     private suspend fun tasteSignals(profileIds: Set<Int>): List<TasteSignal> = profileIds.flatMap { id ->
         val marks = taste.getMarks(id)
         val marked = marks.flatMap { listOfNotNull(it.id, it.imdbId) }.toSet()
-        marks.map { TasteSignal(it.genres, if (it.liked) TitlePicker.LIKED else TitlePicker.DISLIKED) } +
+        val watched = watchedGenres(id)
+        // "Continue watching" may not know the genres of a title: the history lookup does.
+        fun genresOf(mark: TasteMark) = mark.genres.ifEmpty { watched[mark.id] ?: mark.imdbId?.let { imdbId -> watched[imdbId] }.orEmpty() }
+        marks.map { TasteSignal(genresOf(it), if (it.liked) TitlePicker.LIKED else TitlePicker.DISLIKED) } +
             library.getAllItems(id).filter { it.id !in marked }.map { TasteSignal(it.genres, TitlePicker.SAVED) } +
-            watchedGenres(id).filterKeys { it !in marked }.values.map { TasteSignal(it, TitlePicker.WATCHED) }
+            watched.filterKeys { it !in marked }.values.map { TasteSignal(it, TitlePicker.WATCHED) }
     }
 
     /** History entries carry no genres: look up the most recent ones once and remember them. */

@@ -101,7 +101,10 @@ fun PosterOptionsDialog(
         }
 
         Button(
-            onClick = onToggleWatched,
+            onClick = {
+                if (!isWatched) tasteViewModel.ask(item)
+                onToggleWatched()
+            },
             enabled = !isWatchedPending,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.colors(

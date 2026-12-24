@@ -130,6 +130,7 @@ import androidx.core.os.ConfigurationCompat
 import androidx.core.splashscreen.R as SplashR
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.nuvio.tv.ui.components.posteroptions.TasteQuestionHost
 import androidx.lifecycle.lifecycleScope
 import androidx.metrics.performance.JankStats
 import androidx.metrics.performance.PerformanceMetricsState
@@ -1308,6 +1309,8 @@ open class MainActivity : ComponentActivity() {
                     val updateBannerState = updateState.copy(
                         showBanner = updateState.showBanner && currentRoute?.startsWith("player/") != true
                     )
+
+                    TasteQuestionHost(hiltViewModel(this@MainActivity))
 
                     UpdateBannerHost(
                         state = updateBannerState,

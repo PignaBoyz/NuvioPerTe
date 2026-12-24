@@ -27,6 +27,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.nuvio.tv.ui.components.posteroptions.TasteViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -1162,7 +1164,8 @@ fun ContinueWatchingOptionsDialog(
     onStartFromBeginning: () -> Unit = {},
     showPlayManually: Boolean = false,
     onPlayManually: () -> Unit = {},
-    onMarkWatched: () -> Unit = {}
+    onMarkWatched: () -> Unit = {},
+    tasteViewModel: TasteViewModel = hiltViewModel()
 ) {
     val isPlayEnabled = LocalPlaybackAvailability.current.canStream(item)
     val title = when (item) {
@@ -1222,7 +1225,14 @@ fun ContinueWatchingOptionsDialog(
 
         if (item.canMarkWatched()) {
             Button(
-                onClick = onMarkWatched,
+                onClick = {
+                    // Only a movie is finished by this; for a series it is a single episode.
+                    if (item is ContinueWatchingItem.InProgress && item.progress.season == null) {
+                        val progress = item.progress
+                        tasteViewModel.ask(progress.contentId, null, progress.contentType, progress.name, item.genres)
+                    }
+                    onMarkWatched()
+                },
                 colors = ButtonDefaults.colors(
                     containerColor = NuvioTheme.colors.BackgroundCard,
                     contentColor = NuvioTheme.colors.TextPrimary

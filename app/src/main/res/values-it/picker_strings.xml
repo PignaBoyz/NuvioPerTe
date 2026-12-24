@@ -29,4 +29,6 @@
     <string name="picker_empty_hint">Prova con meno condizioni.</string>
     <string name="picker_liked">👍 Mi è piaciuto</string>
     <string name="picker_disliked">👎 Non mi è piaciuto</string>
+    <string name="picker_liked_question">Ti è piaciuto?</string>
+    <string name="picker_liked_skip">Salta</string>
 </resources>

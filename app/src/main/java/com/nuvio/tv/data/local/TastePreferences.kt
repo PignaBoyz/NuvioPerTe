@@ -13,6 +13,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -26,6 +28,19 @@ class TastePreferences @Inject constructor(
     private val gson = Gson()
     private val marksKey = stringPreferencesKey("marks")
     private val genresKey = stringPreferencesKey("watched_genres")
+
+    private val _question = MutableStateFlow<MetaPreview?>(null)
+    /** Title just marked as watched, waiting for an opinion. Shown once for the whole app. */
+    val question = _question.asStateFlow()
+
+    /** Asks for an opinion on [item], unless there is one already. */
+    suspend fun ask(item: MetaPreview) {
+        if (getMarks(profileManager.activeProfileId.value).none { it.isFor(item) }) _question.value = item
+    }
+
+    fun closeQuestion() {
+        _question.value = null
+    }
 
     private fun store(profileId: Int) = factory.get(profileId, "taste_preferences")
 
