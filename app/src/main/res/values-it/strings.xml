@@ -1500,7 +1500,7 @@
 <string name="profile_copy_settings_credentials_off">Chiavi API: non copiare</string>
 <string name="profile_copy_settings_credentials_on">Chiavi API: copia quelle mancanti</string>
 <string name="profile_copy_settings_details">Le chiavi API esistenti vengono mantenute. OAuth, addon, plugin, layout home, PIN, cronologia, libreria, download e impostazioni specifiche del dispositivo restano invariati.</string>
-<string name="profile_copy_settings_exclusions">OAuth, addon, plugin, layout home, PIN, cronologia, libreria, download e impostazioni specifiche del dispositivo restano invariati.</string>
+<string name="profile_copy_settings_exclusions">Libreria, cronologia, PIN e accessi non vengono copiati.</string>
 <string name="profile_copy_settings_success">Impostazioni copiate da %1$s a %2$s.</string>
 <string name="profile_copy_settings_error">Impossibile copiare le impostazioni. Controlla la connessione e riprova.</string>
 <string name="profile_copy_settings_created_success">Profilo creato con le impostazioni di %1$s.</string>

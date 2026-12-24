@@ -196,28 +196,32 @@ class ProfileSelectionViewModel @Inject constructor(
         viewModelScope.launch {
             _isCreating.value = true
             val result = try {
-                val profile = profileManager.createProfile(
-                    name = name,
-                    avatarColorHex = avatarColorHex,
-                    // Plugins only exist in the primary profile's folder, so a copy of it shares them.
-                    usesPrimaryPlugins = copyFromProfileId == 1,
-                    avatarId = avatarId
-                )
-                if (profile != null) {
-                    profileSyncService.pushToRemote()
-                    val copyResult = copyFromProfileId?.let { sourceProfileId ->
-                        profileSettingsSyncService.copyProfileSetup(
-                            sourceProfileId = sourceProfileId,
-                            targetProfileId = profile.id,
-                            copyProviderCredentials = copyProviderCredentials
-                        ).also {
-                            profileSettingsSyncService.copyAddonsAndLayout(sourceProfileId, profile.id)
+                // Adding the second profile switches the app to the profile picker and cancels this scope:
+                // the copy must still finish, or the new profile starts with the default setup.
+                withContext(NonCancellable) {
+                    val profile = profileManager.createProfile(
+                        name = name,
+                        avatarColorHex = avatarColorHex,
+                        // Plugins only exist in the primary profile's folder, so a copy of it shares them.
+                        usesPrimaryPlugins = copyFromProfileId == 1,
+                        avatarId = avatarId
+                    )
+                    if (profile != null) {
+                        profileSyncService.pushToRemote()
+                        val copyResult = copyFromProfileId?.let { sourceProfileId ->
+                            profileSettingsSyncService.copyProfileSetup(
+                                sourceProfileId = sourceProfileId,
+                                targetProfileId = profile.id,
+                                copyProviderCredentials = copyProviderCredentials
+                            ).also {
+                                profileSettingsSyncService.copyAddonsAndLayout(sourceProfileId, profile.id)
+                            }
                         }
+                        refreshProfilePinStates()
+                        CreateProfileResult.Created(profile, copyResult)
+                    } else {
+                        CreateProfileResult.Failed
                     }
-                    refreshProfilePinStates()
-                    CreateProfileResult.Created(profile, copyResult)
-                } else {
-                    CreateProfileResult.Failed
                 }
             } catch (error: CancellationException) {
                 throw error
