@@ -1,0 +1,109 @@
+package com.nuvio.tv.core.picker
+
+import com.nuvio.tv.domain.model.ContentType
+import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.domain.model.PosterShape
+import com.nuvio.tv.domain.model.UserProfile
+import java.io.File
+import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TitlePickerTest {
+
+    private fun title(
+        id: String, genre: String = "Horror", rating: Float? = 7f, year: String = "2020",
+        type: ContentType = ContentType.MOVIE, runtime: String? = "1h 40min"
+    ) = MetaPreview(
+        id = id, type = type, name = id, poster = null, posterShape = PosterShape.POSTER, background = null,
+        logo = null, description = null, releaseInfo = year, imdbRating = rating, genres = listOf(genre), runtime = runtime
+    )
+
+    @Test
+    fun `skipped questions do not exclude anything`() {
+        assertTrue(TitlePicker.matches(title("tt1", rating = null, year = "", runtime = null), PickerAnswers()))
+    }
+
+    @Test
+    fun `answers exclude titles`() {
+        val item = title("tt1")
+        assertFalse(TitlePicker.matches(item, PickerAnswers(series = true)))
+        assertFalse(TitlePicker.matches(item, PickerAnswers(genres = setOf("Azione"))))
+        assertTrue(TitlePicker.matches(item, PickerAnswers(genres = setOf("Azione", "horror"))))
+        assertFalse(TitlePicker.matches(item, PickerAnswers(yearFrom = 2021)))
+        assertFalse(TitlePicker.matches(item, PickerAnswers(minRating = 7.5f)))
+        assertFalse(TitlePicker.matches(item, PickerAnswers(maxMinutes = 90)))
+        assertTrue(TitlePicker.matches(title("tt2", type = ContentType.SERIES), PickerAnswers(maxMinutes = 90)))
+    }
+
+    @Test
+    fun `runtime formats are understood`() {
+        assertEquals(113, title("a", runtime = "1h 53min").runtimeMinutes())
+        assertEquals(120, title("a", runtime = "2h").runtimeMinutes())
+        assertEquals(95, title("a", runtime = "95 min").runtimeMinutes())
+        assertNull(title("a", runtime = "n/a").runtimeMinutes())
+    }
+
+    @Test
+    fun `picks three different titles`() {
+        val picked = TitlePicker.pick((1..20).map { title("tt$it") }, PickerAnswers(), emptyMap(), { null }, Random(1))
+        assertEquals(3, picked.map { it.item.id }.toSet().size)
+        assertEquals(1, TitlePicker.pick(listOf(title("tt1")), PickerAnswers(), emptyMap(), { null }).size)
+    }
+
+    @Test
+    fun `liked genres come up more often than disliked ones`() {
+        val taste = TitlePicker.tasteWeights(
+            listOf(TasteSignal(listOf("Horror"), TitlePicker.LIKED), TasteSignal(listOf("Romance"), TitlePicker.DISLIKED))
+        )
+        val items = (1..20).map { title("h$it") } + (1..20).map { title("r$it", genre = "Romance") }
+        val picked = (1..50).flatMap { TitlePicker.pick(items, PickerAnswers(), taste, { null }, Random(it)) }
+        assertTrue(picked.count { it.item.id.startsWith("h") } > picked.size * 0.9)
+        assertEquals(listOf("Horror"), picked.first { it.item.id.startsWith("h") }.matchingGenres)
+    }
+
+    @Test
+    fun `most voted keeps only the titles with most votes`() {
+        val items = (1..60).map { title("tt$it") }
+        val answers = PickerAnswers(mostVoted = true)
+        val picked = (1..30).flatMap { seed ->
+            TitlePicker.pick(items, answers, emptyMap(), { it.id.drop(2).toInt() * 1000 }, Random(seed))
+        }
+        assertTrue(picked.all { it.item.id.drop(2).toInt() > 40 })
+    }
+
+    @Test
+    fun `most voted falls back to the best rated without votes`() {
+        val items = (1..60).map { title("tt$it", rating = it / 10f) }
+        val picked = TitlePicker.pick(items, PickerAnswers(mostVoted = true), emptyMap(), { null }, Random(1))
+        assertTrue(picked.all { it.item.id.drop(2).toInt() > 40 })
+    }
+
+    @Test
+    fun `shared profile and its members see each other's history`() {
+        val profiles = listOf(1 to "Andrea", 2 to "Anna", 3 to "Andrea & Anna").map { (id, name) -> UserProfile(id, name, "#fff") }
+        assertEquals(setOf(1, 2, 3), TitlePicker.relatedProfileIds(3, profiles))
+        assertEquals(setOf(1, 3), TitlePicker.relatedProfileIds(1, profiles))
+        assertEquals(setOf(2, 3), TitlePicker.relatedProfileIds(2, profiles))
+    }
+
+    @Test
+    fun `votes are found after parsing and saving`() {
+        val tsv = "tconst\taverageRating\tnumVotes\ntt0000001\t5.7\t2250\ntt10000000\t6.0\t900\ntt0133093\t8.7\t2100000\ntt0000002\t5.4\t330\n"
+        val file = File.createTempFile("votes", ".bin")
+        try {
+            VoteTable.parse(tsv.byteInputStream(), minVotes = 500).writeTo(file)
+            val table = VoteTable.readFrom(file)
+            assertEquals(3, table.size)
+            assertEquals(2_100_000, table["tt0133093"])
+            assertEquals(900, table["tt10000000"])
+            assertNull(table["tt0000002"])
+            assertNull(table["tmdb:603"])
+        } finally {
+            file.delete()
+        }
+    }
+}

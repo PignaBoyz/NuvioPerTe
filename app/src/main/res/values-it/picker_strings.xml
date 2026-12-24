@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="picker_title">Scegli tu</string>
+    <string name="picker_intro">Tre titoli che non hai visto, in base ai tuoi gusti.</string>
+    <string name="picker_you_choose">🎲 Scegli tu</string>
+    <string name="picker_customize">Personalizza</string>
+    <string name="picker_searching">Sto scegliendo per te…</string>
+    <string name="picker_skip_hint">Con \"Scegli tu\" questa domanda non conta.</string>
+    <string name="picker_question_type">Cosa vuoi guardare?</string>
+    <string name="picker_movies">Film</string>
+    <string name="picker_series">Serie</string>
+    <string name="picker_question_genres">Quali generi?</string>
+    <string name="picker_genres_hint">Scegline quanti vuoi, poi continua.</string>
+    <string name="picker_continue">Continua (%1$d)</string>
+    <string name="picker_question_year_from">Da che anno?</string>
+    <string name="picker_question_year_to">Fino a che anno?</string>
+    <string name="picker_question_rating">Voto minimo?</string>
+    <string name="picker_question_duration">Quanto deve durare al massimo?</string>
+    <string name="picker_minutes">%1$d min</string>
+    <string name="picker_question_voted">Solo quelli votati da più persone?</string>
+    <string name="picker_yes">Sì</string>
+    <string name="picker_result">Stasera ti propongo</string>
+    <string name="picker_result_hint">Tieni premuto OK su un titolo per dire se l\'hai visto o se ti è piaciuto.</string>
+    <string name="picker_reason_genres">Perché ti piace: %1$s</string>
+    <string name="picker_reason_rating">Voto %1$s</string>
+    <string name="picker_more">Altri 3</string>
+    <string name="picker_restart">Cambia risposte</string>
+    <string name="picker_empty">Non ho trovato niente</string>
+    <string name="picker_empty_hint">Prova con meno condizioni.</string>
+    <string name="picker_liked">👍 Mi è piaciuto</string>
+    <string name="picker_disliked">👎 Non mi è piaciuto</string>
+</resources>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="picker_title">You choose</string>
+    <string name="picker_intro">Three titles you have not seen, based on what you like.</string>
+    <string name="picker_you_choose">🎲 You choose</string>
+    <string name="picker_customize">Customize</string>
+    <string name="picker_searching">Choosing for you…</string>
+    <string name="picker_skip_hint">With \"You choose\" this question does not count.</string>
+    <string name="picker_question_type">What do you want to watch?</string>
+    <string name="picker_movies">Movies</string>
+    <string name="picker_series">Series</string>
+    <string name="picker_question_genres">Which genres?</string>
+    <string name="picker_genres_hint">Pick as many as you like, then continue.</string>
+    <string name="picker_continue">Continue (%1$d)</string>
+    <string name="picker_question_year_from">From which year?</string>
+    <string name="picker_question_year_to">Up to which year?</string>
+    <string name="picker_question_rating">Minimum rating?</string>
+    <string name="picker_question_duration">How long at most?</string>
+    <string name="picker_minutes">%1$d min</string>
+    <string name="picker_question_voted">Only the ones most people voted for?</string>
+    <string name="picker_yes">Yes</string>
+    <string name="picker_result">Tonight I suggest</string>
+    <string name="picker_result_hint">Hold OK on a title to say you have seen it or whether you liked it.</string>
+    <string name="picker_reason_genres">Because you like: %1$s</string>
+    <string name="picker_reason_rating">Rating %1$s</string>
+    <string name="picker_more">Three more</string>
+    <string name="picker_restart">Change answers</string>
+    <string name="picker_empty">Nothing found</string>
+    <string name="picker_empty_hint">Try with fewer conditions.</string>
+    <string name="picker_liked">👍 I liked it</string>
+    <string name="picker_disliked">👎 I did not like it</string>
+</resources>

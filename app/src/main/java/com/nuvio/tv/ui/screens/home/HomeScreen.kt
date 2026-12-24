@@ -464,7 +464,8 @@ fun HomeScreen(
                     viewModel.togglePosterMovieWatched(item)
                 }
                 posterOptionsTarget = null
-            }
+            },
+            item = item
         )
     }
 

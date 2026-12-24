@@ -6,12 +6,15 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -20,6 +23,8 @@ import com.nuvio.tv.R
 import com.nuvio.tv.core.tracking.TrackingMembershipRemovalImpact
 import com.nuvio.tv.core.tracking.TrackingMembershipRemovalConfirmation
 import com.nuvio.tv.core.tracking.supportsMembershipFor
+import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.domain.model.isFor
 import com.nuvio.tv.domain.model.isSeriesLikeType
 import com.nuvio.tv.ui.components.NuvioDialog
 
@@ -35,9 +40,13 @@ fun PosterOptionsDialog(
     onDetails: () -> Unit,
     onToggleLibrary: () -> Unit,
     onManageLists: () -> Unit,
-    onToggleWatched: () -> Unit
+    onToggleWatched: () -> Unit,
+    item: MetaPreview,
+    tasteViewModel: TasteViewModel = hiltViewModel()
 ) {
     val primaryFocusRequester = remember { FocusRequester() }
+    val marks by tasteViewModel.marks.collectAsStateWithLifecycle()
+    val liked = marks.firstOrNull { it.isFor(item) }?.liked
 
     LaunchedEffect(Unit) {
         primaryFocusRequester.requestFocus()
@@ -46,7 +55,8 @@ fun PosterOptionsDialog(
     NuvioDialog(
         onDismiss = onDismiss,
         title = title,
-        subtitle = stringResource(R.string.home_poster_dialog_subtitle)
+        subtitle = stringResource(R.string.home_poster_dialog_subtitle),
+        contentSpacing = NuvioTheme.spacing.sm
     ) {
         Button(
             onClick = onDetails,
@@ -107,6 +117,28 @@ fun PosterOptionsDialog(
                 }
             )
         }
+
+        // An opinion implies having seen the title; a whole series is not marked as watched for it.
+        listOf(true to R.string.picker_liked, false to R.string.picker_disliked).forEach { (value, label) ->
+            Button(
+                onClick = {
+                    tasteViewModel.toggle(item, value)
+                    val adding = liked != value
+                    if (adding && !isWatched && !isWatchedPending && !isSeriesLikeType(item.apiType)) {
+                        onToggleWatched()
+                    } else {
+                        onDismiss()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.colors(
+                    containerColor = NuvioTheme.colors.BackgroundCard,
+                    contentColor = NuvioTheme.colors.TextPrimary
+                )
+            ) {
+                Text((if (liked == value) "✓ " else "") + stringResource(label))
+            }
+        }
     }
 }
 
@@ -142,7 +174,8 @@ fun PosterOptionsHost(
                     controller.toggleMovieWatched()
                 }
                 controller.dismiss()
-            }
+            },
+            item = target
         )
     }
 

@@ -51,6 +51,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
@@ -1188,6 +1189,7 @@ open class MainActivity : ComponentActivity() {
                     val rootRoutes = remember(discoverLocation, hideCalendar) {
                         buildSet {
                             add(Screen.Home.route)
+                            add(Screen.Picker.route)
                             add(Screen.Search.route)
                             add(Screen.Library.route)
                             if (!hideCalendar) {
@@ -1202,12 +1204,14 @@ open class MainActivity : ComponentActivity() {
 
                     val strNavHome = stringResource(R.string.nav_home)
                     val strNavDiscover = stringResource(R.string.nav_discover)
+                    val strNavPicker = stringResource(R.string.picker_title)
                     val strNavSearch = stringResource(R.string.nav_search)
                     val strNavLibrary = stringResource(R.string.nav_library)
                     val strNavCalendar = stringResource(R.string.nav_calendar)
                     val strNavSettings = stringResource(R.string.nav_settings)
                     val drawerItems = remember(
                         strNavHome,
+                        strNavPicker,
                         strNavDiscover,
                         strNavSearch,
                         strNavLibrary,
@@ -1222,6 +1226,13 @@ open class MainActivity : ComponentActivity() {
                                     route = Screen.Home.route,
                                     label = strNavHome,
                                     icon = Icons.Default.Home
+                                )
+                            )
+                            add(
+                                DrawerItem(
+                                    route = Screen.Picker.route,
+                                    label = strNavPicker,
+                                    icon = Icons.Default.Casino
                                 )
                             )
                             if (discoverLocation == DiscoverLocation.IN_SIDEBAR) {
