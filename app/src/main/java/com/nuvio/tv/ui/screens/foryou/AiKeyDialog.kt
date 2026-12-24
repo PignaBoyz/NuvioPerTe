@@ -15,10 +15,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -49,6 +51,20 @@ internal fun AiKeyDialog(
     var error by remember { mutableStateOf<Int?>(null) }
     val field = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val save = {
+        if (value.isNotBlank() && !checking) {
+            checking = true
+            onSave(value) { accepted ->
+                checking = false
+                when (accepted) {
+                    true -> onDismiss()
+                    false -> error = R.string.foryou_ai_refused
+                    null -> error = R.string.foryou_ai_unreachable
+                }
+            }
+        }
+    }
 
     NuvioDialog(
         onDismiss = onDismiss,
@@ -76,16 +92,18 @@ internal fun AiKeyDialog(
                 BasicTextField(
                     value = value,
                     onValueChange = { value = it; error = null },
-                    modifier = Modifier.fillMaxWidth().focusRequester(field).onKeyEvent { event ->
-                        event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_CENTER &&
-                            event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
+                    // The field keeps the arrows for its cursor: without this the remote cannot leave it.
+                    modifier = Modifier.fillMaxWidth().focusRequester(field).onPreviewKeyEvent { event ->
+                        val isDown = event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                        if (isDown && event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) focusManager.moveFocus(FocusDirection.Next)
+                        isDown
                     },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
                         autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done
                     ),
-                    keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
+                    keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); save() }),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = NuvioTheme.colors.TextPrimary),
                     cursorBrush = SolidColor(NuvioTheme.colors.Primary)
                 )
@@ -95,21 +113,7 @@ internal fun AiKeyDialog(
             Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = NuvioTheme.colors.TextPrimary)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Button(
-                onClick = {
-                    if (value.isNotBlank() && !checking) {
-                        checking = true
-                        onSave(value) { accepted ->
-                            checking = false
-                            when (accepted) {
-                                true -> onDismiss()
-                                false -> error = R.string.foryou_ai_refused
-                                null -> error = R.string.foryou_ai_unreachable
-                            }
-                        }
-                    }
-                }
-            ) { Text(stringResource(if (checking) R.string.foryou_ai_checking else R.string.action_save)) }
+            Button(onClick = save) { Text(stringResource(if (checking) R.string.foryou_ai_checking else R.string.action_save)) }
             if (hasKey) {
                 Button(onClick = { onRemove(); onDismiss() }) { Text(stringResource(R.string.foryou_ai_remove)) }
             }
